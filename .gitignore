@@ -1,0 +1,7 @@
+.godot/
+build/
+__pycache__/
+*.modelz/
+.DS_Store
+*.import.tmp
+shots/
