@@ -10,6 +10,10 @@ config/icon="res://icon.svg"
 boot_splash/bg_color=Color(0.106, 0.118, 0.259, 1)
 boot_splash/show_image=false
 
+[autoload]
+
+Data="*res://scripts/data.gd"
+
 [display]
 
 window/size/viewport_width=720
@@ -24,6 +28,12 @@ window/handheld/orientation=1
 
 wav={
 "compress/mode": 2
+}
+scene={
+"meshes/ensure_tangents": false,
+"meshes/generate_lods": false,
+"meshes/create_shadow_meshes": false,
+"animation/import": false
 }
 
 [input_devices]
