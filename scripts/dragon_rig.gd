@@ -352,9 +352,10 @@ func _p_sit(t: float) -> void:
 
 
 func _p_lie(t: float) -> void:
-	_t[BY] = -_down
+	_t[BY] = -_down * {"chonk": 1.12, "drake": 1.10, "serpent": 1.0}[shape]
+	_t[PITCH] = {"chonk": .13, "drake": .10, "serpent": .06}[shape]
 	_t[ROLL] = .06
-	_t[NP] += .10
+	_t[NP] += .02
 	_t[TCURL] = .20
 	_t[TP] = .02
 	var o := .14 * _long
@@ -373,12 +374,12 @@ func _p_sleep(t: float) -> void:
 	_p_lie(t)
 	var b := sin(t * 1.15)
 	_t[SPP] = b * .030
-	_t[BY] = -_down + (b * .022 + .012) * _h
+	_t[BY] += (b * .022 + .012) * _h
 	_t[SQ] = b * .025
-	var nd := {"chonk": .30, "drake": .62, "serpent": .46}[shape] as float
+	var nd := {"chonk": .26, "drake": .66, "serpent": .50}[shape] as float
 	_t[NP] = nd
-	_t[HP] = -nd * .52 + .05 + b * .02
-	_t[NY] = .28
+	_t[HP] = -nd * .92 + b * .02
+	_t[NY] = .34
 	_t[HR] = .12
 	_t[SPY] = .14
 	_t[TCURL] = .30
@@ -615,8 +616,8 @@ func _a_roar(n: float, t: float) -> void:
 	var s := env(n, .22, .30, .74, .92)
 	_t[PITCH] += -s * .14 + wind * .08
 	_t[BY] -= wind * .12 * _h
-	_t[NP] += wind * .25 - s * .26
-	_t[HP] += wind * .20 - s * .22 + s * sin(t * 40.0) * .02
+	_t[NP] += wind * .25 - s * .12
+	_t[HP] += wind * .20 - s * .10 + s * sin(t * 40.0) * .02
 	_t[JAW] = s * .85
 	_t[WF] -= s * .85
 	_t[WR] += s * .62
@@ -668,10 +669,10 @@ func _a_roll(n: float, t: float) -> void:
 	var on := down * up
 	var wig := env(n, .28, .36, .70, .78)
 	_t[ROLL] = over * PI * .92 + wig * sin(t * 7.0) * .22
-	_t[BY] = -on * _down * (1.0 - over) + over * (-_h + .46)
+	_t[BY] = -on * _down * (1.0 - over) + over * (-_h + float({"chonk": .47, "drake": .42, "serpent": .27}[shape]))
 	_t[FBODY] = over
-	_t[NP] = over * .10
-	_t[HP] = -over * .15 + wig * sin(t * 7.0 + 1.0) * .10
+	_t[NP] = over * float({"chonk": .52, "drake": .86, "serpent": .80}[shape])
+	_t[HP] = -over * .42 + wig * sin(t * 7.0 + 1.0) * .10
 	_t[HR] = wig * sin(t * 7.0) * .28
 	_t[SPY] = wig * sin(t * 7.0) * .26
 	_t[LD] = maxf(_t[LD], wig)
@@ -1000,7 +1001,7 @@ func _solve() -> void:
 		var r := Vector3.UP.cross(f).normalized()
 		var up := clampf(v[LUL + s], -.1, 1.0)
 		var brow := Basis(f, sx * v[BROW] * .55)
-		skel.set_bone_pose_rotation(_idx["lidu_" + sd], (brow * Basis(r, up * 1.02)).get_rotation_quaternion())
+		skel.set_bone_pose_rotation(_idx["lidu_" + sd], (brow * Basis(r, up * 1.02 + ease_io((up - .6) / .4) * .55)).get_rotation_quaternion())
 		skel.set_bone_pose_rotation(_idx["lidd_" + sd], Quaternion(r, -clampf(v[LD], 0, 1) * .62))
 		skel.set_bone_pose_rotation(_idx["eye_" + sd], (Basis(Vector3.UP, clampf(v[EX], -.6, .6) * .6) * Basis(r, -clampf(v[EY], -.5, .5) * .6)).get_rotation_quaternion())
 		skel.set_bone_pose_rotation(_idx["ear_" + sd], Quaternion.from_euler(Vector3(-v[EAR] * .35, -sx * v[EAR] * .45, sx * v[EAR] * .60)))

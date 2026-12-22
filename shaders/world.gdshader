@@ -11,7 +11,7 @@ void vertex() {
 	float a = TIME * 1.7 + w.x * 0.45 + w.z * 0.35;
 	VERTEX.x += sin(a) * UV.y * sway_amount;
 	VERTEX.z += cos(a * 0.8) * UV.y * sway_amount * 0.6;
-	vc = pow(COLOR.rgb, vec3(2.2));
+	vc = COLOR.rgb;
 }
 
 void fragment() {

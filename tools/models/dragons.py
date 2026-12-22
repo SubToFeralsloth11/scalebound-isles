@@ -389,21 +389,21 @@ def head(b, breed, S, H, h, hs, rare):
         cap(unit(g + gu * .34 + gr * .26 * 1), .21, .23, 1.04, WHITE, 8, glow=(.55, .55), shade=(.7, .7))
         cap(unit(g - gu * .30 - gr * .24 * 1), .10, .10, 1.04, WHITE, 6, glow=(.35, .35), shade=(.7, .7))
         # lids: lunes around the eye's horizontal axis, resting open
-        for lid, e0, e1, zone in ((f"lidu_{s}", 50, 165, BODY), (f"lidd_{s}", -52, -150, BODY)):
+        for lid, e0, e1, zone in ((f"lidu_{s}", 50, 250, BODY), (f"lidd_{s}", -52, -170, BODY)):
             LW = {lid: 1.0}
-            nt, ne = 10, 5
+            nt, ne = 10, 8
             for a in range(nt):
                 for k in range(ne):
                     ds = []
                     for (ta, ke) in ((a, k), (a + 1, k), (a + 1, k + 1), (a, k + 1)):
                         t = np.pi * ta / nt
-                        e = np.radians(e0 + (e1 - e0) * ke / ne)
+                        e = np.radians(e0 + (e1 - e0) * (0 if ke == 0 else .045 if ke == 1 else (ke - 1) / (ne - 1)))
                         ds.append(np.cos(t) * r + np.sin(t) * (np.cos(e) * f + np.sin(e) * u))
                     if a == 0:
                         ds = ds[1:3] + [ds[0]]
                     elif a == nt - 1:
                         ds = [ds[0], ds[1], ds[3]]
-                    b.face([c + d * R * 1.075 for d in ds], LW, zone=zone, acc=.55 if k == 0 else .25, shade=.5, normals=ds, out=sum(ds))
+                    b.face([c + d * R * 1.075 for d in ds], LW, zone=PUPIL if k == 0 and lid[3] == "u" else zone, acc=0 if k == 0 else .22, shade=.6 if k == 0 else .5, normals=ds, out=sum(ds))
         # cheek blush
         if S["head_kind"] != "sleek":
             cx = h(sx * (rows[4][1] * .97), .005, rows[4][0] - .035)
