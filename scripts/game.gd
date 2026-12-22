@@ -109,7 +109,10 @@ func from_dict(d: Dictionary) -> void:
 	settings.merge(d.settings, true)
 	st = d.get("st", {})
 	fish_t = float(d.get("fish_t", 0))
-	for x in dragons:
+	var all := dragons.duplicate()
+	for e in eggs:
+		all.append(e.baby)
+	for x in all:
 		x.id = int(x.id)
 		x.level = int(x.level)
 		x.stars = int(x.stars)

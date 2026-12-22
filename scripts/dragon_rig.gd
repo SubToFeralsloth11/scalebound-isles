@@ -273,12 +273,12 @@ func _targets(dt: float) -> void:
 	_t[LUL] = .10
 	_t[LUR] = .10
 	_t[LD] = maxf(0.0, mood - .75) * .9
-	_t[BROW] = lerpf(-.70, -.42, clampf(mood * 1.6, 0, 1))
+	_t[BROW] = lerpf(-1.35, -1.0, clampf(mood * 1.6, 0, 1))
 	match personality:
 		"sassy":
-			_t[LUL] = .34; _t[LUR] = .34; _t[HP] = -.10; _t[BROW] += .32
+			_t[LUL] = .34; _t[LUR] = .34; _t[HP] = -.10; _t[BROW] += .62
 		"brave":
-			_t[NP] = -.08; _t[BROW] += .20; _t[EAR] += .1
+			_t[NP] = -.08; _t[BROW] += .42; _t[EAR] += .1
 		"shy":
 			_t[NP] = .12; _t[HP] = .06; _t[BROW] -= .12; _t[EAR] -= .15
 	# Breathing lifts the ribs, the neck counters it.
