@@ -139,7 +139,7 @@ func toast(t: String, ic := "info") -> void:
 	if ic != "":
 		h.add_child(UI.icon(ic, 46))
 	var l := UI.text(t, 27, Color.WHITE)
-	if l.get_minimum_size().x > 520:
+	if UI.font().get_string_size(t, HORIZONTAL_ALIGNMENT_LEFT, -1, 27).x > 520:
 		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		l.custom_minimum_size.x = 520
 	h.add_child(l)
