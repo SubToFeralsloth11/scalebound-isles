@@ -25,6 +25,24 @@ float hash(vec3 p) {
 	return fract(sin(dot(floor(p), vec3(12.99, 78.23, 37.72))) * 43758.5);
 }
 
+// Round splats laid out on the skin itself (UV2 is the rest pose), so they ride along with every move.
+float mud(vec2 p, float amount) {
+	vec2 cell = floor(p);
+	vec2 f = p - cell;
+	float m = 0.0;
+	for (int y = -1; y <= 1; y++) {
+		for (int x = -1; x <= 1; x++) {
+			vec2 o = vec2(float(x), float(y));
+			vec3 id = vec3(cell + o, 1.0);
+			vec2 c = o + vec2(hash(id), hash(id + 5.0));
+			float r = (0.22 + 0.50 * hash(id + 11.0)) * smoothstep(0.0, 0.35, amount * 1.25 - hash(id + 17.0) * 0.9);
+			float d = length(f - c);
+			m = max(m, 1.0 - smoothstep(r - 0.04, r, d));
+		}
+	}
+	return m * step(0.01, amount);
+}
+
 void fragment() {
 	vec3 base = pal[clamp(zone, 0, 10)];
 	vec3 col = mix(base, pal[2], UV.x);
@@ -34,9 +52,7 @@ void fragment() {
 	col = mix(col, min(col * 1.25 + 0.06, vec3(1.0)), smoothstep(0.5, 1.0, s));
 	bool eye = zone >= 6 && zone <= 8;
 	if (!eye && dirt > 0.01) {
-		vec3 q = mpos * 7.0;
-		float n = hash(q) * 0.6 + hash(q * 2.3 + 4.0) * 0.4;
-		col = mix(col, vec3(0.42, 0.27, 0.16), step(1.0 - dirt * 0.62, n) * 0.85);
+		col = mix(col, vec3(0.42, 0.27, 0.16), mud(UV2 * 5.5, dirt) * 0.88);
 	}
 	col = mix(col, tint.rgb, tint.a);
 	if (dissolve > 0.0) {

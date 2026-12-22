@@ -356,7 +356,7 @@ func _draw_pad() -> void:
 ## Arrow on the edge of the screen pointing at something out of view.
 func _marker(at: Vector3, col: Color, ic: String, vs: Vector2) -> void:
 	var lo := Vector2(66, 250)
-	var hi := Vector2(vs.x - 66, vs.y - 330)
+	var hi := Vector2(vs.x - 66, vs.y - 420)
 	var away := at - trip.body.position
 	if away.z < 12.0:
 		var p := trip.cam.unproject_position(at)

@@ -2,6 +2,7 @@
 
 Vertex data (read by shaders/dragon.gdshader and shaders/world.gdshader):
   dragons: COLOR = (zone, shade, glow, ao), UV = (accent mix, wing flag), skinned
+           UV2 = rest-pose surface position in metres, so mud sticks to the skin as it moves
   props:   COLOR = (r, g, b, ao) sRGB, UV = (glow, sway)
 """
 import json
@@ -48,6 +49,7 @@ class Buf:
 
     def __init__(self):
         self.pos, self.nor, self.col, self.uv, self.w, self.idx = [], [], [], [], [], []
+        self.skin_uv = []
         self.zones = []  # zone per triangle, for previews
 
     def face(self, pts, ws=None, zone=0, shade=0.5, glow=0.0, ao=1.0, acc=0.0, wing=0.0,
@@ -68,8 +70,12 @@ class Buf:
             order.reverse()
             nrm = -nrm
         base = len(self.pos)
+        k = int(np.argmax(np.abs(nrm)))  # box projection, one side per face
+        u, v = [(2, 1), (0, 2), (0, 1)][k]
+        side = k * 7.3 + (3.1 if nrm[k] < 0 else 0)
         for i in order:
             self.pos.append(pts[i])
+            self.skin_uv.append((pts[i][u] + side, pts[i][v] + side))
             self.nor.append(unit(normals[i]) if normals is not None else nrm)
             if rgb is not None:
                 f = 0.72 + 0.56 * shade[i]
@@ -272,6 +278,7 @@ def write_glb(path, meshes, bones=None):
               "COLOR_0": acc(np.round(np.clip(col, 0, 1) * 255).astype(np.uint8), 5121, "VEC4", norm=True),
               "TEXCOORD_0": acc(uv, 5126, "VEC2")}
         if bones:
+            at["TEXCOORD_1"] = acc(np.array(b.skin_uv, np.float32), 5126, "VEC2")
             J = np.zeros((len(pos), 4), np.uint8)
             Wt = np.zeros((len(pos), 4), np.float32)
             for i, w in enumerate(b.w):

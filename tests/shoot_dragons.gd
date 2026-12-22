@@ -48,6 +48,7 @@ func _ready() -> void:
 			dist *= .42
 		cam.look_at_from_position(tgt + Vector3(sin(ang) * dist, dist * .22, cos(ang) * dist), tgt)
 		d.set_process(false)
+		d.mat.set_shader_parameter("dirt", float(opts.get("dirt", "0")))
 		match c[1]:
 			"walk": d.speed = .9
 			"run": d.speed = 3.4
