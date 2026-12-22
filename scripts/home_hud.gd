@@ -870,6 +870,11 @@ func starter() -> void:
 		await get_tree().process_frame
 	c.close.call()
 	_cards -= 1
+	# A second friend is on its way, so squads and breeding open up early. It waits with the found eggs
+	# until the first has hatched, so closing the game midway never loses it.
+	var rest := ["emberpup", "mossback", "puddlepuff"]
+	rest.erase(picked[0])
+	G.egg_bag.append({"breed": rest.pick_random(), "luck": .5})
 	var one := G.make_dragon(picked[0], .8)
 	one.grow = .75
 	G.add_egg(one)
@@ -877,10 +882,8 @@ func starter() -> void:
 	G.eggs[0].t0 = G.now() - 5
 	home.world.update_eggs()
 	await home.hatch(G.eggs[0], home.world.egg_nodes[0])
-	# A second friend is on its way, so squads and breeding open up early.
-	var rest := ["emberpup", "mossback", "puddlepuff"]
-	rest.erase(picked[0])
-	var two := G.make_dragon(rest.pick_random(), .5)
+	var next: Dictionary = G.egg_bag.pop_front()
+	var two := G.make_dragon(next.breed, next.luck)
 	two.grow = .6
 	G.add_egg(two)
 	G.eggs[0].dur = 45.0

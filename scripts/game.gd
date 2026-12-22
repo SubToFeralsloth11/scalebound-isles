@@ -402,7 +402,7 @@ func _process(dt: float) -> void:
 	play_t += dt
 	for d in dragons:
 		d.full = maxf(0.0, d.full - dt / 28.0)
-		d.dirt = minf(1.0, d.dirt + dt / 900.0)
+		d.dirt = minf(1.0, d.dirt + dt / 1800.0)
 		d.happy = maxf(0.0, d.happy - dt / (90.0 if d.full > 15 else 40.0))
 		d.grow = minf(1.0, d.grow + dt / 900.0)
 

@@ -86,6 +86,7 @@ func _start() -> void:
 	while not btn("Welcome home!"): await wait(.1)
 	await wait(.5)
 	await shot("card")
+	check(G.dragons.size() + G.eggs.size() + G.egg_bag.size() == 2, "second egg is already safe if you quit on the first card")
 	btn("Welcome home!").pressed.emit()
 	await wait(1.6)
 	check(G.dragons.size() == 1 and G.eggs.size() == 1, "starter hatched, second egg in nest")
