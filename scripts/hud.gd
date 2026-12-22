@@ -128,7 +128,7 @@ func float_text(t: String, at: Vector2, col := Color.WHITE, size := 40) -> void:
 func toast(t: String, ic := "info") -> void:
 	if not is_instance_valid(_toasts) or not visible:
 		return
-	while _toasts.get_child_count() > 1:
+	while _toasts.get_child_count() > (0 if self is TripHud else 1):
 		var o := _toasts.get_child(0)
 		_toasts.remove_child(o)
 		o.queue_free()

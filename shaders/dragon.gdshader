@@ -36,7 +36,7 @@ void fragment() {
 	if (!eye && dirt > 0.01) {
 		vec3 q = mpos * 7.0;
 		float n = hash(q) * 0.6 + hash(q * 2.3 + 4.0) * 0.4;
-		col = mix(col, vec3(0.16, 0.085, 0.04), step(1.0 - dirt * 0.62, n) * 0.85);
+		col = mix(col, vec3(0.42, 0.27, 0.16), step(1.0 - dirt * 0.62, n) * 0.85);
 	}
 	col = mix(col, tint.rgb, tint.a);
 	if (dissolve > 0.0) {

@@ -20,7 +20,7 @@ const FOODS := {
 	"honey": {"name": "Honeycomb", "grow": 0, "cost": 0, "yield": 1, "food": 38, "col": Color("#ffc02e")},
 }
 const FOOD_ORDER := ["berry", "melon", "pepper", "root", "fish", "honey"]
-const SPOTS := {"head": "top of the head", "chin": "under the chin", "back": "along the back", "belly": "the belly", "tail": "base of the tail"}
+const SPOTS := {"head": "on top of the head", "chin": "under the chin", "back": "along the back", "belly": "on the belly", "tail": "at the base of the tail"}
 const PERSONALITIES := {
 	"sassy": {"name": "Sassy", "desc": "Pretends not to care. Cares a lot."},
 	"goofy": {"name": "Goofy", "desc": "Trips over its own tail and loves it."},

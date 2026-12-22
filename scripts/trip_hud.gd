@@ -22,10 +22,14 @@ var _g := {}
 var _fade: ColorRect
 var _red: ColorRect
 var _tips: Control
+var _step := -1
+var _banner: Control
+var _step_t := 0.0
 
 
 func _ready() -> void:
 	super()
+	_toasts.offset_top = 340
 	_red = ColorRect.new()
 	_red.color = Color(1, .1, .2, .45)
 	_red.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -95,26 +99,56 @@ func _ready() -> void:
 		_tutorial()
 
 
+## Coaching, one move at a time. Each tip leaves once you have done it.
 func _tutorial() -> void:
-	_tips = UI.col(8)
-	_tips.set_anchors_preset(Control.PRESET_CENTER)
-	_tips.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_tips.offset_top = -330
-	_tips.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for q in [["hand", "Left thumb: fly"], ["bag", "Tap loot: swoop and grab"], ["swap", "Quick flick: dive"], [trip.element(), "Hold and drag: paint your breath"]]:
-		var p := UI.panel(Color(UI.NIGHT, .88), 24, 8)
-		p.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var h := UI.row(12, false)
-		h.add_child(UI.icon(q[0], 50))
-		h.add_child(UI.text(q[1], 29, Color.WHITE))
-		p.add_child(h)
-		_tips.add_child(p)
-		UI.pop(p, .7, .5 + _tips.get_child_count() * .12)
-	root.add_child(_tips)
-	var tw := _tips.create_tween()
-	tw.tween_interval(7.5)
-	tw.tween_property(_tips, "modulate:a", 0.0, .5)
-	tw.tween_callback(_tips.queue_free)
+	_step = 0
+	_tip()
+
+
+func _tip() -> void:
+	if _tips:
+		var old := _tips
+		var tw := old.create_tween()
+		tw.tween_property(old, "modulate:a", 0.0, .2)
+		tw.tween_callback(old.queue_free)
+		_tips = null
+	var steps := [["hand", "Drag here to fly"], ["scale", "Tap the scales to grab them"], ["swap", "Flick up here to dive"],
+		[trip.element(), "Hold, then drag to paint your breath"], ["home", "Fill your bag, then fly back to the ring"]]
+	if _step >= steps.size():
+		_step = -1
+		return
+	_step_t = 0.0
+	var p := UI.panel(Color(UI.CREAM, .97), 28, 12)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	p.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	p.offset_bottom = -440
+	var h := UI.row(12, false)
+	h.add_child(UI.icon(steps[_step][0], 60))
+	h.add_child(UI.text(steps[_step][1], 30))
+	p.add_child(h)
+	root.add_child(p)
+	_tips = p
+	UI.pop(p, .6)
+
+
+func _coach(dt: float) -> void:
+	_step_t += dt
+	if _step_t < .8 or trip.over:
+		return
+	var done := false
+	match _step:
+		0: done = trip.vel.length() > 3.0 and _step_t > 1.4
+		1: done = not trip.bag.is_empty()
+		2: done = trip._dash > 0.0
+		3: done = not trip.patches.is_empty()
+		4: done = _step_t > 6.0
+	if done:
+		if _step < 4:
+			Sfx.play("ui_tap", -4, 1.3)
+		_step += 1
+		_tip()
 
 
 func refresh() -> void:
@@ -154,6 +188,8 @@ func _process(dt: float) -> void:
 		_breath.value = trip.breath
 	if is_instance_valid(trip.cam):
 		_pad.queue_redraw()
+	if _step >= 0:
+		_coach(dt)
 
 
 func hurt() -> void:
@@ -194,7 +230,11 @@ func banner(title: String, sub: String, ic: String, col: Color, danger := 0) -> 
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	p.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	p.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	p.offset_top = 230
+	p.offset_top = 172
+	if is_instance_valid(_banner):
+		_banner.queue_free()
+	_banner = p
+	UI.clear(_toasts)
 	var h := UI.row(14)
 	h.add_child(UI.icon(ic, 82))
 	var v := UI.col(0)
@@ -302,29 +342,33 @@ func _draw_pad() -> void:
 	_pad.draw_circle(kn, 46, Color(1, 1, 1, .88 * a))
 	_pad.draw_circle(kn, 36, Color(Data.ELEMENTS[trip.element()].col, .9 * a))
 	if trip.mode == "trip":
-		var ring := trip.cam.unproject_position(Vector3(0, .5, 0))
-		var d := Vector2(trip.body.position.x, trip.body.position.z).length()
-		_marker(ring, Color("#7df3ff"), "home", d, vs)
+		_marker(Vector3.ZERO, Color("#7df3ff"), "home", vs)
 		for m in trip.camps:
 			if not m.seen and trip.body.position.distance_to(m.pos) < 70.0:
-				_marker(trip.cam.unproject_position(m.pos), UI.ORANGE, "danger", 99, vs)
+				_marker(m.pos, UI.ORANGE, "danger", vs)
 				break
 	else:
 		for r in trip.raiders:
 			if r.state in ["in", "grab", "flee"]:
-				_marker(trip.cam.unproject_position(r.rig.position), UI.RED, "crate" if r.sack else "danger", 99, vs)
+				_marker(r.rig.position, UI.RED, "crate" if r.sack else "danger", vs)
 
 
-func _marker(p: Vector2, col: Color, ic: String, dist: float, vs: Vector2) -> void:
-	var lo := Vector2(66, 220)
+## Arrow on the edge of the screen pointing at something out of view.
+func _marker(at: Vector3, col: Color, ic: String, vs: Vector2) -> void:
+	var lo := Vector2(66, 250)
 	var hi := Vector2(vs.x - 66, vs.y - 330)
-	if p.x > lo.x and p.x < hi.x and p.y > lo.y and p.y < hi.y or dist < 8.0:
+	var away := at - trip.body.position
+	if away.z < 12.0:
+		var p := trip.cam.unproject_position(at)
+		if p.x > lo.x and p.x < hi.x and p.y > lo.y and p.y < hi.y:
+			return
+	if Vector2(away.x, away.z).length() < 9.0:
 		return
-	var mid := (lo + hi) / 2
-	var d := (p - mid)
-	var s := minf(((hi.x - lo.x) / 2) / maxf(1, absf(d.x)), ((hi.y - lo.y) / 2) / maxf(1, absf(d.y)))
-	var q := mid + d * s
-	var n := d.normalized()
+	var n := Vector2(away.x, away.z).normalized()
+	var mid := trip.cam.unproject_position(trip.body.position).clamp(lo, hi)
+	var sx := ((hi.x if n.x > 0 else lo.x) - mid.x) / n.x if absf(n.x) > .001 else 1e6
+	var sy := ((hi.y if n.y > 0 else lo.y) - mid.y) / n.y if absf(n.y) > .001 else 1e6
+	var q := mid + n * minf(sx, sy)
 	var t := Vector2(-n.y, n.x)
 	_pad.draw_colored_polygon(PackedVector2Array([q + n * 58, q + n * 26 + t * 26, q + n * 26 - t * 26]), col)
 	_pad.draw_circle(q, 38, Color(UI.NIGHT, .9))

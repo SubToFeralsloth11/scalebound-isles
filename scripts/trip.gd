@@ -195,10 +195,10 @@ func _on_isle(c: Vector3, inf: Dictionary, lo: float, hi := .86) -> Vector3:
 
 func _nature(c: Vector3, inf: Dictionary, keep: float, groups: Dictionary) -> void:
 	var r: float = inf.r
-	for k in {"tree_0": .30, "tree_1": .12, "pine": .22, "bush": .3, "rock_a": .15, "grass": 3.4, "flower_0": .5, "flower_1": .5, "flower_2": .4, "mushroom": .2}.keys():
-		var n := int({"tree_0": .30, "tree_1": .12, "pine": .22, "bush": .3, "rock_a": .15, "grass": 3.4, "flower_0": .5, "flower_1": .5, "flower_2": .4, "mushroom": .2}[k] * r)
+	for k in {"tree_0": .30, "tree_1": .12, "pine": .22, "bush": .3, "rock_a": .15, "grass": 7.0, "flower_0": 1.1, "flower_1": 1.1, "flower_2": .9, "mushroom": .35}.keys():
+		var n := int({"tree_0": .30, "tree_1": .12, "pine": .22, "bush": .3, "rock_a": .15, "grass": 7.0, "flower_0": 1.1, "flower_1": 1.1, "flower_2": .9, "mushroom": .35}[k] * r)
 		for i in n:
-			var p := _on_isle(c, inf, keep if k in ["grass", "flower_0", "flower_1", "flower_2", "mushroom"] and false else maxf(keep, r * .45), .92)
+			var p := _on_isle(c, inf, maxf(keep * .3, 1.0) if k.begins_with("grass") or k.begins_with("flower") else maxf(keep, r * .45), .92)
 			if not groups.has(k):
 				groups[k] = []
 			groups[k].append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(.8, 1.25)), p))

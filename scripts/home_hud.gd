@@ -230,9 +230,10 @@ func say(t: String, ic: String) -> void:
 	l.custom_minimum_size.x = minf(480, l.get_minimum_size().x + 420 if t.length() > 32 else t.length() * 17.0)
 	h.add_child(l)
 	_say.add_child(h)
-	_say.set_anchors_preset(Control.PRESET_CENTER_TOP)
+	_say.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_say.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	_say.offset_top = 330
+	_say.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	_say.offset_bottom = -284
 	root.add_child(_say)
 	UI.pop(_say, .6)
 	var s := _say
