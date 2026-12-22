@@ -59,6 +59,24 @@ I = {
  "sleep": P("M20 20 L62 20 L62 30 L38 60 L64 60 L64 74 L18 74 L18 64 L42 34 L20 34z", "#b8c8ff"),
  "smile": C(48, 48, 38, "#ffd23f") + L("M30 56 Q48 76 66 56", O, 7) + D(34, 38, 6, O) + D(62, 38, 6, O),
 }
+def fish(body, fin, mark="", eye=O):
+    return (P("M66 48 L88 26 L84 48 L88 70z", fin) + P("M34 30 Q46 10 60 32z", fin, 5) + P("M8 50 Q28 20 70 46 L70 50 Q30 80 8 50z", body)
+        + mark + C(25, 45, 6, "#fff", 4) + D(25, 45, 3, eye))
+I.update({
+ "bigfish": fish("#ff8a5c", "#e0503f", L("M42 40 Q48 50 42 60 M54 42 Q58 49 54 56", "#ffd0b8", 5)),
+ "goldfish": fish("#ffd23f", "#ff9d1f", L("M42 40 Q48 50 42 60 M54 42 Q58 49 54 56", "#fff3b0", 5)),
+ "nut": P("M22 44 Q20 74 48 90 Q76 74 74 44z", "#d8924a") + P("M14 44 Q16 20 48 20 Q80 20 82 44 Q48 54 14 44z", "#8d5638") + L("M48 20 Q48 12 54 8", O, 8) + L("M34 56 Q35 68 42 76", "#ffd0a0", 6),
+ "shroom": P("M38 48 L36 80 Q48 90 60 80 L58 48z", "#fff1d0") + P("M8 52 Q10 14 48 12 Q86 14 88 52 Q48 64 8 52z", "#5fe3ff") + D(34, 34, 7, "#d9fbff") + D(58, 28, 6, "#d9fbff") + D(68, 44, 5, "#d9fbff"),
+ "rod": L("M14 84 L74 12", O, 15) + L("M14 84 L74 12", "#d49a62", 6) + L("M74 12 Q88 30 82 56", O, 4) + C(82, 64, 9, "#ff4f64", 5) + C(34, 66, 9, "#c9d2f0", 5),
+ "fish_minnow": fish("#dfe7f7", "#9fb0d6", L("M34 50 L62 49", "#8fa4d4", 5)),
+ "fish_cloudfish": fish("#58c8ff", "#2f8fe0", L("M42 38 Q48 49 42 60", "#c8f0ff", 5)),
+ "fish_carp": fish("#86b85a", "#4f8a46", D(42, 44, 5, "#d3ee9a") + D(54, 50, 4, "#d3ee9a") + D(40, 58, 4, "#d3ee9a")),
+ "fish_koi": fish("#fff4e6", "#ff7a3c", F("M34 34 Q48 32 54 40 Q46 52 36 46z M50 52 Q60 48 66 50 Q58 60 48 62z", "#ff6a2b")),
+ "fish_pike": fish("#8fecff", "#4aa8e0", L("M38 36 L44 46 L50 38 L56 48 L62 42", "#ffffff", 5)),
+ "fish_moonfin": fish("#a98bff", "#6a4fd0", D(44, 42, 4, "#fff3b0") + D(56, 50, 3, "#fff3b0") + D(42, 58, 3, "#fff3b0")),
+ "fish_starfin": fish("#ffd23f", "#ff6fb5", P("M48 38 L51 45 L58 46 L53 51 L54 58 L48 54 L42 58 L43 51 L38 46 L45 45z", "#fff8d0", 3)),
+ "fish_whiskers": fish("#6f78a8", "#454b7d", L("M12 56 Q6 70 14 80 M20 60 Q18 74 28 80", O, 5) + D(44, 44, 5, "#a7b0dc") + D(56, 50, 4, "#a7b0dc")),
+})
 os.makedirs(OUT, exist_ok=True)
 for n, b in I.items():
     open(os.path.join(OUT, n + ".svg"), "w").write(f'<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">{b}</svg>')

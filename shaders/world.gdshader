@@ -4,6 +4,7 @@ render_mode cull_disabled, diffuse_lambert_wrap, specular_disabled;
 uniform float glow_power = 1.0;
 uniform vec4 tint : source_color = vec4(1.0, 1.0, 1.0, 0.0);
 uniform float sway_amount = 0.06;
+uniform vec3 dye : source_color = vec3(1.0);
 varying vec3 vc;
 
 void vertex() {
@@ -15,7 +16,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = mix(vc, tint.rgb, tint.a);
+	vec3 c = mix(vc * dye, tint.rgb, tint.a);
 	ALBEDO = c;
 	ROUGHNESS = 1.0;
 	AO = COLOR.a;

@@ -593,6 +593,84 @@ def island(name, R, seed, top="#83d356", rim="#a5e368", flat=None):
     mesh(name, used, np.array(b.idx).reshape(-1, 3), mat=top).move({"isle_home": 0, "isle_a": 45, "isle_b": 85, "isle_c": 118}[name], 0, 55)
 
 
+# ------------------------------------------------------------------------------- fishing and gathering
+def fish(name, size, body, fin, glow=.15):
+    """Side-flattened fish facing +z. size = (thickness, height, length)."""
+    w, h, l = size
+    p = Prop(name)
+    p.ball(.2, (0, h * .62, .02), body, seg=9, size=size, glow=glow)
+    p.add(wedge(p.id(), (w * .3, h * 1.05, l * .42)).rotate(y=180).move(0, h * .66, -l * .60), fin, glow=glow)
+    p.add(wedge(p.id(), (w * .22, h * .34, l * .44)).move(0, h * 1.24, -.02), fin, glow=glow)
+    for s in (-1, 1):
+        p.ball(.05, (s * w * .52, h * .48, l * .06), fin, seg=6, size=(w * .16, h * .22, l * .30), glow=glow)
+        p.ball(.05, (s * w * .37, h * .74, l * .32), "white", seg=7, size=(w * .26, h * .26, h * .26))
+        p.ball(.03, (s * w * .46, h * .74, l * .345), "#1a1430", seg=6, size=(w * .18, h * .16, h * .16))
+    p.done()
+
+
+fish("food_bigfish", (.24, .32, .62), "#ff8a5c", "#e0503f")
+fish("food_goldfish", (.26, .36, .60), "#ffd23f", "#ff9d1f", glow=.6)
+fish("fish_white", (.22, .30, .58), "white", "#cfd6ee")
+p = Prop("fish_shadow")
+p.ball(.2, (0, .01, .04), "#12608c", seg=10, size=(.24, .03, .62), jitter=0, grad=0)
+p.add(extrude(p.id(), [(-.13, -.44), (0, -.36), (.13, -.44), (.03, -.18), (-.03, -.18)], depth=.02, plane="xz"), "#12608c", jitter=0, grad=0)
+p.done()
+p = Prop("food_nut")
+for x, z, y in ((-.10, .04, 0), (.11, .02, 0), (.01, -.12, 0), (.01, .02, .15)):
+    p.rev([(0, 0), (.05, .03), (.09, .09), (.085, .14), (0, .15)], (x, y, z), "#d8924a", seg=7, glow=.12)
+    p.rev([(0, 0), (.105, 0), (.09, .05), (.02, .08), (0, .11)], (x, y + .13, z), "wood2", seg=7)
+p.done()
+p = Prop("food_shroom")
+for x, z, k in ((-.09, .03, 1.0), (.11, .02, .75), (.02, -.12, .6)):
+    p.cyl(.05 * k, .22 * k, (x, .11 * k, z), "cream", seg=6)
+    p.rev([(0, 0), (.16 * k, 0), (.13 * k, .09 * k), (.06 * k, .14 * k), (0, .15 * k)], (x, .19 * k, z), "#5ff0ff", seg=8, glow=.8)
+p.done()
+p = Prop("nut")
+p.rev([(0, 0), (.08, .05), (.15, .15), (.14, .23), (0, .25)], (0, 0, 0), "#d8924a", seg=7, glow=.3)
+p.rev([(0, 0), (.17, 0), (.15, .08), (.03, .13), (0, .18)], (0, .21, 0), "wood2", seg=7)
+p.done()
+p = Prop("nuttree")
+p.cyl(.30, 1.5, (0, .75, 0), "wood2", r2=.19, seg=8)
+p.cyl(.10, .8, (.32, 1.30, 0), "wood2", seg=5, rot=(0, 0, -44))
+p.cyl(.09, .7, (-.28, 1.38, .06), "wood2", seg=5, rot=(0, 0, 42))
+for x, y, z, r, c in ((0, 2.35, 0, 1.15, "#c9742f"), (.72, 2.15, .25, .72, "#e08f3a"), (-.70, 2.20, .10, .74, "#e08f3a"), (.05, 2.90, -.10, .72, "#f2ac4a")):
+    p.ball(r, (x, y, z), c, seg=8, size=(r * 1.75, r * 1.35, r * 1.7), sway=.35)
+for i in range(11):
+    a = i * 2.4
+    p.ball(.10, (1.05 * np.cos(a), 1.85 + .11 * (i % 5), .98 * np.sin(a)), "#ffd98a", seg=6, size=(.17, .23, .17), glow=.55, sway=.35)
+p.done()
+p = Prop("hive")
+p.cyl(.34, .55, (0, .27, 0), "wood2", r2=.28, seg=8)
+p.cyl(.36, .07, (0, .57, 0), "plank", seg=8)
+for i, (r, y) in enumerate(((.36, .70), (.45, .88), (.44, 1.07), (.34, 1.25), (.19, 1.40))):
+    p.cyl(r, .19, (0, y, 0), "#ffc02e" if i % 2 else "#f2a51f", seg=10, bevel=0, glow=.18)
+p.cyl(.12, .10, (0, .90, .43), "#4a2a22", seg=8, axis="z")
+p.ball(.06, (.14, .66, .36), "#ffd76a", seg=6, size=(.10, .22, .08), glow=.7)
+p.done()
+p = Prop("bee")
+p.ball(.1, (0, .1, 0), "#ffd23f", seg=7, size=(.15, .15, .22), glow=.4)
+p.cyl(.079, .05, (0, .1, -.02), "#2b2350", seg=7, axis="z")
+for s in (-1, 1):
+    p.ball(.05, (s * .09, .19, 0), "white", seg=5, size=(.15, .02, .10), glow=.5)
+p.done()
+p = Prop("glowcap")
+for x, z, k in ((0, 0, 1.0), (.26, .12, .62), (-.22, .16, .52)):
+    p.cyl(.10 * k, .42 * k, (x, .21 * k, z), "cream", seg=7, glow=.3)
+    p.rev([(0, 0), (.34 * k, 0), (.28 * k, .18 * k), (.13 * k, .29 * k), (0, .31 * k)], (x, .36 * k, z), "#5ff0ff", seg=9, glow=1.0)
+p.done()
+p = Prop("bobber")
+p.rev([(0, 0), (.09, .03), (.13, .12), (0, .12)], (0, -.10, 0), "white", seg=9)
+p.rev([(0, 0), (.13, 0), (.10, .09), (0, .13)], (0, .02, 0), "red", seg=9, glow=.35)
+p.cyl(.02, .16, (0, .20, 0), "gold", seg=5, glow=.3)
+p.done()
+p = Prop("rod")
+p.cyl(.055, .50, (0, .25, 0), "wood2", seg=7)
+p.cyl(.036, 1.1, (0, 1.05, 0), "plank", r2=.026, seg=6)
+p.cyl(.024, 1.1, (0, 2.15, 0), "wood", r2=.012, seg=5)
+p.cyl(.11, .09, (.09, .42, 0), "iron", seg=9, axis="x")
+p.cyl(.03, .10, (.18, .47, 0), "gold", seg=6, axis="x")
+p.done()
+
 ISL = {}
 island("isle_home", 17.0, 1)
 island("isle_a", 20.0, 2)

@@ -70,6 +70,9 @@ A sound with several takes has only numbered files (`name_1.wav` ...); pick one 
 | dig | 2 | 0.68-0.71 | claws into soil |
 | pluck | 4 | 0.35 | harvest snap |
 | water | 1 | 1.59 | pouring water |
+| reel | 3 | 0.2-0.3 | fishing reel ratchet |
+| line_snap | 1 | 0.6 | fishing line breaking |
+| bees | 1 | 2.00 | angry swarm, seamless loop |
 | crate_open | 2 | 0.75-0.76 | creaking lid |
 | crate_break | 3 | 0.88-0.90 | splintering crate |
 | build | 1 | 1.12 | hammer on wood |

@@ -1310,6 +1310,41 @@ def water(s, v, rng):
 	s.bus(nature(6))
 
 
+@sfx("reel", 0.3, takes=3)
+def reel(s, v, rng):
+	# A wooden ratchet: four quick pawl clicks over a little winding hum.
+	gap = (0.034, 0.030, 0.038)[v]
+	ev = [(norm(mix((modal(0.05, [(1650, 1.0, 0.025), (2900, 0.5, 0.015), (640, 0.6, 0.03)], rng), 1.0),
+		(burst(0.006, 0.0008, 1800, 8000, rng), 0.5))), 0.004 + i * gap, 1.0 - 0.12 * (i % 2)) for i in range(4)]
+	s.layer(place(0.25, ev), db=0, label="Pawl")
+	s.layer(noise(0.16, rng, 250, 1200, -0.6) * env_ar(nsamp(0.16), 0.02, 0.08), db=-16, label="Wind")
+	s.bus(nature(4))
+
+
+@sfx("line_snap", 0.8)
+def line_snap(s, v, rng):
+	s.layer(burst(0.03, 0.003, 900, 9000, rng), db=0, label="Crack")
+	s.layer(modal(0.4, [(410, 1.0, 0.22), (825, 0.6, 0.16), (1260, 0.3, 0.1)], rng), 0.003, db=-6, label="Twang")
+	s.layer(whoosh(rng, 0.25, 2400, 700, 1.4, 0.3), 0.02, db=-9, label="Whip")
+	s.bus(comp(-15, 3), nature(7))
+
+
+@sfx("bees", period=2.0)
+def bees(s, v, rng):
+	# Six wingbeats, each a buzzy saw whose pitch and level wander in whole cycles per loop.
+	L = 2.0
+	t = np.arange(nsamp(L)) / SR
+	out = np.zeros(len(t))
+	for f in (176, 189, 203, 214, 232, 251):
+		wob = 0.012 * lfo(t, L, int(rng.integers(3, 9)), rng)
+		ph = f * t + np.cumsum(f * wob) / SR
+		ph += (round(ph[-1]) - ph[-1]) * t / L + rng.uniform()  # staggered, or every edge lands on the seam
+		out += additive_saw(ph, 4200, f) * (0.65 + 0.35 * lfo(t, L, int(rng.integers(2, 7)), rng))
+	s.layer(np.tile(norm(fft_band(out, 160, 3600)), 3), db=0, label="Swarm")
+	s.layer(np.tile(norm(fft_band(colored(nsamp(L), rng, -0.5), 1800, 6000)), 3), db=-22, label="Wings")
+	s.bus(comp(-18, 2.5, 5, 120), room(5, 0.3, 20, 6000, 3, 150))
+
+
 @sfx("crate_open", 1.0, takes=2)
 def crate_open(s, v, rng):
 	s.layer(wood(rng, 210), db=-4, label="Latch")
