@@ -26,7 +26,8 @@ var defended := 0
 var next_id := 1
 var guide := 0               ## index of the current goal
 var st := {}                ## lifetime counters for goals
-var fish_t := 0.0
+var wild := {}              ## farm food source -> time its regrowth is counted from
+var fish_log := {}          ## fish id -> {n, best}
 var last_t := 0.0
 var play_t := 0.0
 var raid_at := 0.0
@@ -59,9 +60,9 @@ func fresh() -> bool:
 
 
 func to_dict() -> Dictionary:
-	return {"v": 1, "scales": scales, "wood": wood, "crystal": crystal, "food": food, "dragons": dragons, "eggs": eggs, "egg_bag": egg_bag, "book": book,
+	return {"v": 2, "scales": scales, "wood": wood, "crystal": crystal, "food": food, "dragons": dragons, "eggs": eggs, "egg_bag": egg_bag, "book": book,
 		"seen": seen, "recipes": recipes, "up": up, "plots": plots, "squad": squad, "trips": trips, "raids_won": raids_won, "defended": defended,
-		"next_id": next_id, "guide": guide, "t": now(), "raid_at": raid_at, "settings": settings, "st": st, "fish_t": fish_t}
+		"next_id": next_id, "guide": guide, "t": now(), "raid_at": raid_at, "settings": settings, "st": st, "wild": wild, "fish_log": fish_log}
 
 
 func save_game() -> void:
@@ -83,14 +84,15 @@ func load_game() -> void:
 
 func reset() -> void:
 	scales = 150; wood = 8; crystal = 2
-	food = {"berry": 6, "melon": 2, "pepper": 2, "root": 1, "fish": 1, "honey": 0}
+	food = {"berry": 6, "melon": 2, "pepper": 2, "root": 1, "nut": 0, "honey": 0, "shroom": 0, "fish": 1, "bigfish": 0, "goldfish": 0}
 	dragons = []; eggs = []; egg_bag = []; book = {}; seen = {}; recipes = {}
 	up = {"plots": 0, "nest": 0, "barn": 0, "vault": 0, "walls": 0}
 	plots = []; squad = []
 	trips = 0; raids_won = 0; defended = 0; next_id = 1; guide = 0
 	raid_at = now() + 480
 	st = {}
-	fish_t = 0.0
+	wild = {}
+	fish_log = {}
 	_fit_plots()
 
 
@@ -108,7 +110,14 @@ func from_dict(d: Dictionary) -> void:
 	next_id = int(d.next_id); guide = int(d.guide); last_t = float(d.t); raid_at = float(d.raid_at)
 	settings.merge(d.settings, true)
 	st = d.get("st", {})
-	fish_t = float(d.get("fish_t", 0))
+	wild = d.get("wild", {})
+	fish_log = d.get("fish_log", {})
+	if int(d.get("v", 1)) < 2:
+		# Version 2 slotted three goals into the list; keep older saves on the goal they were doing.
+		var was := guide
+		for at in [4, 8, 14]:
+			if was > at:
+				guide += 1
 	var all := dragons.duplicate()
 	for e in eggs:
 		all.append(e.baby)
@@ -198,7 +207,7 @@ func make_dragon(breed: String, luck := 0.0, parents: Array = []) -> Dictionary:
 		"level": 1, "stars": stars, "size": snappedf(randf_range(.86, 1.10) + stars * .02, .01),
 		"power": 8 + int(Data.by_id[breed].rarity) * 5 + stars * 2 + randi() % 4,
 		"special": Data.POWERS.keys().pick_random() if randf() < .25 + stars * .13 else "",
-		"love": foods[0], "like": foods[1], "hate": foods[5], "spot": spots[0], "tickle": spots[1], "habit": Data.HABITS.pick_random(),
+		"love": foods[0], "like": foods[1], "hate": foods[-1], "spot": spots[0], "tickle": spots[1], "habit": Data.HABITS.pick_random(),
 		"playful": snappedf(randf(), .01), "energy": snappedf(randf_range(.25, .95), .01), "voice": snappedf(_voice(breed), .01),
 		"happy": 60.0, "full": 55.0, "dirt": 0.0, "grow": 0.0, "known": {}}
 	next_id += 1
@@ -386,6 +395,30 @@ func harvest(i: int) -> int:
 	return n
 
 
+## Pieces of wild food ready at a farm source: pond, hive or tree.
+func stock(k: String) -> int:
+	var q: Dictionary = Data.WILD[k]
+	return clampi(int((now() - float(wild.get(k, 0.0))) / q.every + .001), 0, q.max)
+
+
+func take_wild(k: String, n := 1) -> int:
+	n = mini(n, stock(k))
+	var q: Dictionary = Data.WILD[k]
+	wild[k] = maxf(float(wild.get(k, 0.0)), now() - q.every * q.max) + q.every * n
+	return n
+
+
+## Logs a caught fish. Returns {id, cm, first, record, food, n}; the caller hands out the food.
+func catch_fish(id: String) -> Dictionary:
+	var f: Dictionary = Data.FISH[id]
+	var cm := int(lerpf(f.size[0], f.size[1], pow(randf(), 1.5)))
+	var old: Dictionary = fish_log.get(id, {})
+	var res := {"id": id, "cm": cm, "first": old.is_empty(), "record": not old.is_empty() and cm > int(old.best), "food": f.food, "n": int(f.n)}
+	fish_log[id] = {"n": int(old.get("n", 0)) + 1, "best": maxi(cm, int(old.get("best", 0)))}
+	count("caught")
+	return res
+
+
 func buy_upgrade(k: String) -> bool:
 	var l: int = int(up[k])
 	var u: Dictionary = Data.UPGRADES[k]
@@ -422,6 +455,8 @@ func goal_progress() -> int:
 		return 0
 	if g.key == "breeds":
 		return book.size()
+	if g.key == "species":
+		return fish_log.size()
 	return int(st.get(g.key, 0))
 
 

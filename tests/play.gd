@@ -1,5 +1,5 @@
 extends Node
-## Plays the real game through its real screens and saves screenshots. Args: run=start|farm|trip|defend
+## Plays the real game through its real screens and saves screenshots. Args: run=start|farm|fish|wild|trip|defend
 var main: Node
 var run := "start"
 var shot_n := 0
@@ -22,6 +22,7 @@ func _ready() -> void:
 			i += 1
 		G.scales = 2400; G.wood = 60; G.crystal = 20
 		G.squad = [1, 4, 5]
+		G.raid_at = G.now() + 9999
 		G.trips = 0 if run == "trip" else 4
 		G.plots[0] = {"crop": "berry", "t0": G.now() - 100}
 		G.plots[1] = {"crop": "melon", "t0": G.now() - 200}
@@ -169,6 +170,181 @@ func _farm() -> void:
 		await wait(.1)
 		if h.cared.carrying and shot_n < 21: await shot("fetch")
 	check(not h.cared.busy, "fetch finishes and the dragon is free again")
+
+## Farm gathering, then the pond: reel by watching the line the way a player would.
+func _fish() -> void:
+	var h: Home = main.view
+	h._focus = HomeWorld.HIVE + Vector3(-3, 0, 0); await wait(1.0); await shot("hive")
+	await tap(h._screen(HomeWorld.HIVE + Vector3(0, 1.0, 0))); await wait(.4)
+	check(int(G.food.honey) == 4 and G.stock("hive") == 0, "tapping the hive takes its honey")
+	h._focus = HomeWorld.TREE + Vector3(1, 0, 3); await wait(1.0)
+	await tap(h._screen(HomeWorld.TREE + Vector3(0, 2.0, 0))); await wait(.35); await shot("tree")
+	await wait(1.2)
+	check(int(G.food.nut) == 2 and G.stock("tree") == 4, "tapping the nut tree shakes nuts loose")
+	for a in h.actors: a.busy = false; a.rig.state = "idle"
+	h._focus = Vector3(0, 0, 1.5)
+	h._dig_t = 0.0
+	var t0 := Time.get_ticks_msec()
+	while h.digs.is_empty() and Time.get_ticks_msec() - t0 < 6000: await wait(.1)
+	check(h.digs.size() == 1, "a dragon digs up a snack")
+	if h.digs.size():
+		var q: Dictionary = h.digs[0]
+		var had := int(G.food.get(q.food, 0))
+		h._focus = q.pos; await wait(1.2); await shot("dig")
+		await tap(h._screen(q.pos + Vector3(0, .4, 0))); await wait(.3)
+		check(h.digs.is_empty() and int(G.food[q.food]) == had + 1, "tapping the snack picks it up")
+	h._focus = HomeWorld.POND; await wait(1.0)
+	await tap(h._screen(HomeWorld.POND + Vector3(0, .4, 0)))
+	await wait(2.2); await shot("pond")
+	check(h.mode == "fish" and h.fishing.fish.size() == 6, "tapping the pond starts fishing with six fish")
+	var f := h.fishing
+	# pulling early loses the bite
+	await _cast_near(h)
+	while f.state == "wait" and f._nibbles < 0: await wait(.05)
+	await tap(Vector2(360, 500))
+	check(f.state == "idle" and f.fish.size() == 6, "tapping before the tug scares it off")
+	# holding through everything snaps the line on a strong fish
+	await _bite(h, "whiskers")
+	await _hook(f)
+	t0 = Time.get_ticks_msec()
+	while f.state == "reel" and Time.get_ticks_msec() - t0 < 9000: await wait(.05)
+	touch(Vector2(360, 500), false)
+	check(f.state == "idle" and G.fish_log.is_empty() and G.stock("pond") == 6, "never letting go snaps the line")
+	# easing off when it fights lands it
+	for id in ["minnow", "whiskers"]:
+		await _bite(h, id)
+		if id == "whiskers": await shot("bite")
+		await _hook(f)
+		t0 = Time.get_ticks_msec()
+		var down := true
+		var snapped := false
+		while f.state == "reel" and Time.get_ticks_msec() - t0 < 30000:
+			var want: bool = f.line < .35 if not down else f.line < .72 and not f._surge
+			if want != down:
+				down = want
+				touch(Vector2(360, 500), down)
+			if not snapped and f.pulled > .5: snapped = true; await shot("reel")
+			await wait(.03)
+		print("     %s took %.1fs" % [id, (Time.get_ticks_msec() - t0) * .001])
+		if down: touch(Vector2(360, 500), false)
+		check(f.state == "show" and G.fish_log.has(id), "good reeling lands the %s" % id)
+		await wait(.95); await shot("leap")
+		await wait(1.0); await shot("card")
+		var b: Btn = null
+		for q in get_tree().root.find_children("*", "Button", true, false):
+			if q is Btn and q.label and q.label.text.begins_with("Keep" if id == "minnow" else "Feed") and q.is_visible_in_tree(): b = q
+		check(b != null, "catch card shows")
+		var full: float = f._buddy.d.full
+		f._buddy.d.full = 20.0
+		b.pressed.emit(); await wait(2.8)
+		if id == "whiskers":
+			check(f._buddy.d.full > 21.0 or f._buddy.d.hate == "goldfish", "the watching dragon eats it")
+			check(int(G.food.goldfish) == 1, "one golden fish is kept, one is eaten")
+		else:
+			check(int(G.food.fish) >= 2, "a kept fish goes in the bag")
+	check(G.stock("pond") == 4 and f.fish.size() == 4, "two fish fewer in the pond")
+	# bait is used up by a bite
+	var n := int(G.food.berry)
+	f._pick_bait("berry")
+	await _bite(h, "minnow")
+	check(int(G.food.berry) == n - 1, "a bite eats one bait")
+	await wait(1.4)
+	check(f.state == "idle", "missing the tug loses the fish")
+	h.hud.open_fish_log(); await wait(.8); await shot("log"); h.hud._close(); await wait(.4)
+	h.end_fish(); await wait(1.2)
+	check(h.mode == "farm" and h.hud.nav.visible, "closing goes back to the farm")
+	h.care(h.actor(G.dragons[0])); await wait(3.0); await shot("tray")
+
+func _hook(f: Fishing) -> void:
+	touch(Vector2(360, 500), true)
+	while f.state == "bite": await get_tree().process_frame
+
+func _cast_near(h: Home) -> void:
+	var f := h.fishing
+	for x in f.fish: x.wary = 0.0
+	var p: Vector2 = (f.fish[0].pos + Vector2(.8, 0)).limit_length(Fishing.R)
+	await tap(h._screen(HomeWorld.POND + Vector3(p.x, Fishing.Y, p.y)))
+	while f.state == "cast": await wait(.05)
+	for x in f.fish: x.wary = 0.0
+
+func _bite(h: Home, id: String) -> void:
+	var f := h.fishing
+	for tries in 6:
+		for x in f.fish:
+			x.id = id
+			x.node.scale = Vector3.ONE * f._scale(id)
+		await _cast_near(h)
+		var t0 := Time.get_ticks_msec()
+		while f.state == "wait" and Time.get_ticks_msec() - t0 < 9000: await get_tree().process_frame
+		if f.state == "bite": return
+		f._reel_back()
+	check(false, "no bite from " + id)
+
+## Sky ponds, nut trees, bees and glowcap rings on a trip.
+func _wild() -> void:
+	G.squad = [2, 4, 1]
+	main._trip("trip")
+	while not (main.view is Trip): await get_tree().process_frame
+	var t: Trip = main.view
+	var w := t.wild
+	await wait(1.6)
+	var go := func(p: Vector3): t.body.position = p + Vector3(0, 1.5, 0); t._cam_pos = t.body.position; t.vel = Vector3.ZERO; t._dash_cd = 0.0
+	var q: Dictionary = w.ponds[0]
+	go.call(q.pos + Vector3(0, 0, 5.5))
+	await wait(2.8); await shot("pond")
+	var tries := 0
+	while q.fish.size() == 4 and tries < 40:
+		tries += 1
+		for f in q.fish:
+			if f.leap > .15 and f.leap < .5:
+				await tap(t.cam.unproject_position(f.pos)); await wait(.12); await shot("dive"); break
+		await wait(.1)
+		if t._dash_cd <= 0.0 and q.fish.size() == 4: go.call(q.pos + Vector3(0, 0, 5.5))
+	check(q.fish.size() < 4 and G.fish_log.size() >= 1 and t.bag_n >= 1, "tapping a leaping fish dives and catches it")
+	var left: int = q.fish.size()
+	go.call(q.pos + Vector3(0, 0, 6))
+	w.breathed(q.pos, "storm"); await wait(.4); await shot("stunned")
+	check(q.fish.all(func(f): return f.stun > 0.0), "lightning stuns the pond")
+	if left: go.call(q.fish[0].pos); await wait(.2)
+	check(q.fish.size() < left, "flying over a stunned fish scoops it up")
+	# nut tree
+	var k: Dictionary = w.trees[0]
+	go.call(k.pos + Vector3(0, 0, 4.5)); await wait(.8); await shot("nuttree")
+	await tap(t.cam.unproject_position(k.pos + Vector3(0, 1.8, 0))); await wait(.9); await shot("nuts")
+	check(k.hits == 1, "diving into the tree shakes it")
+	for l in t.loot.duplicate():
+		if l.kind == "nut" and not l.got: go.call(l.pos); await wait(.15)
+	check(int(t.bag.get("nut", 0)) == 4, "fallen nuts are picked up (%d)" % int(t.bag.get("nut", 0)))
+	# glowcap ring, chased then missed
+	var rings: Array = w.caps.duplicate()
+	go.call(rings[0].pos + Vector3(0, 0, 4)); await wait(.8); await shot("glowcap")
+	for n in 5:
+		go.call(w.caps.filter(func(l): return l.ring.c == rings[0].ring.c)[0].pos); await wait(.12)
+		if n == 2: await shot("ring")
+	check(int(t.bag.get("shroom", 0)) == 7, "a whole ring pays five glowcaps and two extra")
+	go.call(rings[1].pos); await wait(.15)
+	go.call(rings[1].ring.c + Vector3(9, 0, 9)); await wait(3.8)
+	check(w.caps.size() == rings.size() - 2, "a ring closes if you are slow")
+	# bees: calm, then angry
+	var hives: Array = t.loot.filter(func(l): return l.kind == "hive")
+	check(hives.size() >= 2, "at least two hives")
+	go.call(hives[0].pos + Vector3(0, 0, 4)); await wait(.6); await shot("hive")
+	w.breathed(hives[0].pos, "leaf")
+	await tap(t.cam.unproject_position(hives[0].pos + Vector3(0, .4, 0))); await wait(1.0)
+	check(hives[0].got and w.swarms.is_empty() and int(t.bag.honey) >= 3, "calm bees let you take the honey")
+	go.call(hives[1].pos + Vector3(0, 0, 3)); await wait(.3)
+	var hp := t.hearts
+	t._safe = 0.0
+	t._take(hives[1]); await wait(.5); await shot("bees")
+	check(w.swarms.size() == 1 and t.hearts == hp, "grabbing honey wakes the bees")
+	await wait(2.2)
+	check(t.hearts == hp - 1 and w.swarms.is_empty(), "standing still gets you stung once")
+	t._left_ring = true
+	go.call(Vector3.ZERO)
+	while not (main.view is Home): await wait(.1)
+	await wait(2.2); await shot("results")
+	btn("Collect").pressed.emit(); await wait(1.0)
+	check(int(G.food.nut) == 4 and int(G.food.shroom) >= 7, "gathered food comes home")
 
 func _trip() -> void:
 	main._trip("trip")

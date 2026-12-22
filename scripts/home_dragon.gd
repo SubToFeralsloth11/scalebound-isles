@@ -178,6 +178,32 @@ func do(a: String, dur := 0.0) -> void:
 		tw.tween_property(self, "_yaw", _yaw + TAU * 2, dur * .85).set_trans(Tween.TRANS_SINE)
 
 
+## Takes over this dragon for a scripted moment, cancelling whatever it was doing.
+func claim() -> void:
+	busy = true
+	_token += 1
+	halt()
+	rig.stop_action()
+	rig.state = "idle"
+
+
+## Sniffs around, then digs. Returns false if something else needed the dragon first.
+func dig() -> bool:
+	claim()
+	var tk := _token
+	do("sniff")
+	await wait(1.6)
+	if tk != _token:
+		return false
+	do("pounce", 1.0)
+	await wait(.7)
+	if tk != _token:
+		return false
+	busy = false
+	_t = 2.5
+	return true
+
+
 func wait(s: float) -> void:
 	await get_tree().create_timer(s).timeout
 

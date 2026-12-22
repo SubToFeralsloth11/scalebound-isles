@@ -104,5 +104,29 @@ static func drops(parent: Node, pos: Vector3, n := 14) -> void:
 	burst(parent, pos, {"n": n, "speed": 4.0, "gravity": Vector3(0, -9, 0), "size": .15, "color": Color("#8fe0ff"), "spread": 80.0, "life": .8, "radius": .4})
 
 
+## A ring spreading over water.
+static func ripple(parent: Node3D, pos: Vector3, size := .8, time := .8) -> void:
+	var m := MeshInstance3D.new()
+	var t := TorusMesh.new()
+	t.inner_radius = .86
+	t.outer_radius = 1.0
+	t.rings = 24
+	t.ring_segments = 3
+	m.mesh = t
+	var mt := StandardMaterial3D.new()
+	mt.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mt.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mt.albedo_color = Color(1, 1, 1, .75)
+	m.material_override = mt
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	m.position = pos
+	m.scale = Vector3(.08, .02, .08)
+	parent.add_child(m)
+	var tw := m.create_tween().set_parallel()
+	tw.tween_property(m, "scale", Vector3(size, .02, size), time).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mt, "albedo_color:a", 0.0, time)
+	tw.chain().tween_callback(m.queue_free)
+
+
 static func notes(parent: Node, pos: Vector3, ic: String, n := 3) -> void:
 	burst(parent, pos, {"icon": ic, "n": n, "speed": 1.0, "gravity": Vector3(0, .5, 0), "size": .32, "life": 1.3, "spread": 30.0, "explode": .3})

@@ -3,7 +3,9 @@ extends Node
 
 const TIPS := ["Sassy dragons ignore the ball on purpose. Wait for it.", "Rub slowly to find each dragon's best scratch spot.",
 	"Moon dragons are hard to see. Great for sneaking.", "Happy parents have luckier babies.", "Every camp has one open gate. It's usually guarded.",
-	"Warm an egg by tapping it.", "Boulders crack faster for Stone dragons.", "A full belly helps babies grow.", "Dragons never leave you, even if you forget to feed them."]
+	"Warm an egg by tapping it.", "Boulders crack faster for Stone dragons.", "A full belly helps babies grow.",
+	"Fish hide from splashes. Cast beside a shadow, not on top of it.", "Honey on the hook tempts rarer fish.", "Leaf and Ember breath calm angry bees.",
+	"Happy dragons dig up snacks around the farm.", "Lightning in a sky pond stuns every fish at once.", "Dragons never leave you, even if you forget to feed them."]
 
 var view: Node
 var _load: CanvasLayer

@@ -12,6 +12,7 @@ var mode := "trip"
 var hud: TripHud
 var cam: Camera3D
 var world: HomeWorld
+var wild: TripWild
 
 var squad: Array = []
 var rigs: Array[DragonRig] = []
@@ -114,6 +115,9 @@ func _ready() -> void:
 		body.position = Vector3(0, LOW, 4)
 		_to_spawn = 3 + mini(4, G.defended)
 	else:
+		wild = TripWild.new()
+		wild.trip = self
+		add_child(wild)
 		_build_isles()
 		body.position = Vector3(0, LOW, 0)
 	hud = TripHud.new()
@@ -175,7 +179,10 @@ func _build_isles() -> void:
 			var h := HomeWorld.halo(Color("#7df3ff"), 7.0, .35)
 			h.position = Vector3(0, .8, 0)
 			add_child(h)
-		_nature(q[1], inf, keep, groups)
+		elif q[2] == "forage":
+			keep = 4.4
+			wild.pond(q[1])
+		_nature(q[1], inf, keep, groups, 3.4 if q[2] == "forage" else maxf(keep * .3, 1.0))
 		_stock(q[1], inf, q[2], absf(q[1].z) / 90.0)
 	for k in groups:
 		Props.scatter(self, k, groups[k], not (k.begins_with("grass") or k.begins_with("flower")))
@@ -193,44 +200,56 @@ func _on_isle(c: Vector3, inf: Dictionary, lo: float, hi := .86) -> Vector3:
 	return c + Vector3(cos(a), 0, sin(a)) * _rng.randf_range(minf(lo, r - .5), r)
 
 
-func _nature(c: Vector3, inf: Dictionary, keep: float, groups: Dictionary) -> void:
+func _nature(c: Vector3, inf: Dictionary, keep: float, groups: Dictionary, keep_low: float) -> void:
 	var r: float = inf.r
 	for k in {"tree_0": .30, "tree_1": .12, "pine": .22, "bush": .3, "rock_a": .15, "grass": 7.0, "flower_0": 1.1, "flower_1": 1.1, "flower_2": .9, "mushroom": .35}.keys():
 		var n := int({"tree_0": .30, "tree_1": .12, "pine": .22, "bush": .3, "rock_a": .15, "grass": 7.0, "flower_0": 1.1, "flower_1": 1.1, "flower_2": .9, "mushroom": .35}[k] * r)
 		for i in n:
-			var p := _on_isle(c, inf, maxf(keep * .3, 1.0) if k.begins_with("grass") or k.begins_with("flower") else maxf(keep, r * .45), .92)
+			var p := _on_isle(c, inf, keep_low if k.begins_with("grass") or k.begins_with("flower") else maxf(keep, r * .45), .92)
 			if not groups.has(k):
 				groups[k] = []
 			groups[k].append(Transform3D(Basis(Vector3.UP, _rng.randf() * TAU).scaled(Vector3.ONE * _rng.randf_range(.8, 1.25)), p))
 
 
+## A spot on the island with some elbow room from everything else you can collect.
+func _spot(c: Vector3, inf: Dictionary, lo: float) -> Vector3:
+	var p := _on_isle(c, inf, lo, .74)
+	for t in 12:
+		var ok := true
+		for l in loot + wild.trees:
+			if l.pos.distance_to(p) < 2.6:
+				ok = false
+		if ok:
+			break
+		p = _on_isle(c, inf, lo, .74)
+	return p
+
+
 func _stock(c: Vector3, inf: Dictionary, kind: String, depth: float) -> void:
 	var add := func(k: String, n: int, lo := 1.5):
 		for i in n:
-			var p := _on_isle(c, inf, lo, .74)
-			for t in 12:
-				var ok := true
-				for l in loot:
-					if l.pos.distance_to(p) < 2.6:
-						ok = false
-				if ok:
-					break
-				p = _on_isle(c, inf, lo, .74)
-			_loot(k, p, 1.0 + depth)
+			_loot(k, _spot(c, inf, lo), 1.0 + depth)
 	match kind:
 		"forage":
-			add.call("berrybush", 3)
-			add.call("logs", 3)
-			add.call("scalepile", 3)
+			wild.tree(_spot(c, inf, 5.0))
+			add.call("hive", 1, 4.4)
+			add.call("berrybush", 2, 4.4)
+			add.call("logs", 2, 4.4)
+			add.call("scalepile", 3, 4.4)
 			if _rng.randf() < .7:
-				add.call("wild", 1)
+				add.call("wild", 1, 4.6)
 		"nest":
+			wild.tree(_spot(c, inf, 5.0))
+			wild.ring(_on_isle(c, inf, 3.0, .5))
 			add.call("wildnest", 1, 0.0)
 			add.call("logs", 2)
 			add.call("berrybush", 2)
 			add.call("scalepile", 3)
 			add.call("wild", 1)
 		"gems":
+			wild.ring(_on_isle(c, inf, 0.0, .4))
+			if _rng.randf() < .5:
+				add.call("hive", 1)
 			add.call("ore", 3)
 			add.call("scalepile", 2)
 			if depth > 1.5:
@@ -259,7 +278,7 @@ func _loot(kind: String, pos: Vector3, mul := 1.0, camp := {}) -> Dictionary:
 		l.node = r
 		l.r = 1.4
 	else:
-		l.node = Props.put(self, kind, pos, _rng.randf() * TAU, 1.0 if kind != "crate" else 1.05)
+		l.node = Props.put(self, kind, pos, _rng.randf() * TAU, {"crate": 1.05, "hive": 1.25}.get(kind, 1.0))
 		if kind == "wildnest":
 			var d := int(mul)
 			var pool: Array = []
@@ -272,7 +291,7 @@ func _loot(kind: String, pos: Vector3, mul := 1.0, camp := {}) -> Dictionary:
 			e.position = Vector3(0, .1, 0)
 			e.scale = Vector3.ONE * 1.25
 			l.node.add_child(e)
-		var shine := {"ore": Color("#a58bff"), "scalepile": Color("#ffd860"), "chest": Color("#ffd860"), "berrybush": Color("#fff08a")}
+		var shine := {"ore": Color("#a58bff"), "scalepile": Color("#ffd860"), "chest": Color("#ffd860"), "berrybush": Color("#fff08a"), "hive": Color("#ffc02e"), "glowcap": Color("#5ff0ff")}
 		if shine.has(kind):
 			var h := HomeWorld.halo(shine[kind], 2.6, .32)
 			h.position.y = .5
@@ -582,6 +601,7 @@ func _process(dt: float) -> void:
 		_camps(dt)
 	if mode == "trip":
 		_guards(dt)
+		wild.step(dt)
 		_ring(dt)
 	else:
 		_raid(dt)
@@ -668,6 +688,8 @@ func dive(dir: Vector2) -> void:
 
 func _dash_hits() -> void:
 	var p := body.position
+	if wild:
+		wild.dashed(p)
 	for i in guards.size():
 		var g: Dictionary = guards[i]
 		if g.state != "dazed" and not _dash_hit.has(i) and g.rig.position.distance_to(p) < 2.4:
@@ -776,6 +798,8 @@ func _patches(dt: float) -> void:
 			continue
 		if q.t > 3.15:
 			continue
+		if wild:
+			wild.breathed(q.pos, q.el)
 		for g in guards:
 			if g.state != "dazed" and Vector2(g.rig.position.x - q.pos.x, g.rig.position.z - q.pos.z).length() < 1.35:
 				daze(g, q.el)
@@ -817,6 +841,8 @@ func _block_hurt(b: Dictionary, n: float) -> void:
 func tap_at(screen: Vector2) -> void:
 	if over:
 		return
+	if wild and wild.tap(screen):
+		return
 	var best := 1.0
 	var pick := {}
 	for l in loot:
@@ -854,9 +880,9 @@ func _pickups(dt: float) -> void:
 			l.node.visible = on
 			l.node.set_process(on)
 			continue
-		if l.kind == "scalepile" and d < 1.7 and bag_n < bag_max:
+		if l.kind in ["scalepile", "nut", "glowcap"] and d < 1.7 and bag_n < bag_max:
 			_take(l)
-		elif d < 1.15 and bag_n < bag_max and vel.length() < 2.6:
+		elif l.kind != "hive" and d < 1.15 and bag_n < bag_max and vel.length() < 2.6:
 			l.hold = float(l.get("hold", 0.0)) + dt
 			if l.hold > .35:
 				_take(l)
@@ -886,7 +912,7 @@ func _take(l: Dictionary) -> void:
 			bag_n += 1
 			Sfx.play("crate_open", -4)
 		"sack":
-			var f: String = Data.FOOD_ORDER.pick_random()
+			var f: String = Data.SACK_FOODS.pick_random()
 			_add(f, 2 + int(m * .5), at)
 			bag_n += 1
 		"chest":
@@ -909,6 +935,23 @@ func _take(l: Dictionary) -> void:
 				_add("honey", 1, at)
 			bag_n += 1
 			Sfx.play("pluck", -3)
+		"nut":
+			_add("nut", 2, at)
+			bag_n += 1
+			G.count("gathered", 2)
+			Sfx.play("pluck", -5)
+		"hive":
+			_add("honey", 3, at)
+			bag_n += 1
+			G.count("gathered", 3)
+			Sfx.play("lick", -3)
+			wild.anger(l)
+		"glowcap":
+			_add("shroom", 1, at)
+			if l.ring.n == 0:
+				bag_n += 1
+			G.count("gathered")
+			wild.capped(l, at)
 		"wildnest":
 			var lucky := .5 if me().special == "lucky" else .15
 			bag_eggs.append({"breed": l.breed, "luck": lucky + m * .15})

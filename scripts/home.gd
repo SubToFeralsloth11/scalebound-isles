@@ -10,8 +10,10 @@ const MAX_SHOWN := 8
 var world: HomeWorld
 var cam: Camera3D
 var hud: HomeHud
+var fishing: Fishing
+var digs: Array = []        ## snacks dragons dug up: {food, node, pos}
 var actors: Array[HomeDragon] = []
-var mode := "farm"          ## farm, care, scene
+var mode := "farm"          ## farm, care, fish, scene
 var cared: HomeDragon
 
 var _focus := Vector3(0, 0, 1.5)
@@ -41,6 +43,8 @@ var _ball: Node3D
 var _bubbles := {}
 var _tick := 0.0
 var _shake := 0.0
+var _dig_t := 14.0
+var _bee_t := 0.0
 
 
 func _ready() -> void:
@@ -57,6 +61,9 @@ func _ready() -> void:
 	hud = HomeHud.new()
 	hud.home = self
 	add_child(hud)
+	fishing = Fishing.new()
+	fishing.home = self
+	add_child(fishing)
 	sync_dragons()
 	_cam_goal = _farm_cam()
 	cam.global_transform = _cam_goal
@@ -148,6 +155,11 @@ func _process(dt: float) -> void:
 	elif mode == "care" and is_instance_valid(cared):
 		_cam_goal = _care_cam()
 		_care(dt)
+	elif mode == "fish":
+		_cam_goal = fishing.camera(get_viewport().get_visible_rect().size)
+		# Nobody wanders between you and the water.
+		for o in actors:
+			o.visible = o.position.z < HomeWorld.POND.z + 1.0 or absf(o.position.x - HomeWorld.POND.x) > 6.0
 	var k := 1.0 - exp(-(16.0 if mode == "farm" and _touch.size() else 5.5) * dt)
 	cam.global_transform = cam.global_transform.interpolate_with(_cam_goal, k)
 	if _shake > .001:
@@ -175,7 +187,20 @@ func _slow() -> void:
 			_wobble(world.egg_nodes[i], .16)
 	for i in range(G.eggs.size(), 3):
 		_bubble("e%d" % i, Vector3.ZERO, "")
-	_bubble("pond", Vector3(6.6, 2.0, -5.6), "fish" if G.now() - G.fish_t > 150.0 else "")
+	_bubble("pond", HomeWorld.POND + Vector3(0, 2.0, 0), "rod" if G.stock("pond") >= 3 else "")
+	_bubble("hive", HomeWorld.HIVE + Vector3(0, 2.9, 0), "honey" if G.stock("hive") >= 2 else "")
+	_bubble("tree", HomeWorld.TREE + Vector3(0, 4.6, 0), "nut" if G.stock("tree") >= 3 else "")
+	for q in digs:
+		_bubble("g%d" % q.node.get_instance_id(), q.pos + Vector3(0, 1.5, 0), q.food)
+	_bee_t -= .25
+	if _bee_t <= 0.0 and mode == "farm" and G.stock("hive") > 0:
+		_bee_t = 1.4
+		_bees(1)
+	if mode == "farm":
+		_dig_t -= .25
+		if _dig_t <= 0.0:
+			_dig_t = randf_range(35, 70)
+			_dig()
 	for a in actors:
 		var want := ""
 		if mode == "farm" and a.rig.state != "sleep":
@@ -241,6 +266,13 @@ func _input(e: InputEvent) -> void:
 
 func _unhandled_input(e: InputEvent) -> void:
 	if mode == "scene":
+		return
+	if mode == "fish":
+		if e is InputEventScreenTouch and e.index == 0:
+			if e.pressed:
+				fishing.press(e.position)
+			else:
+				fishing.release()
 		return
 	if e is InputEventMouseButton and e.pressed and mode == "farm":
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP:
@@ -322,7 +354,11 @@ func _tap(s: Vector2) -> void:
 		tests.append([HomeWorld.NESTS[i] + Vector3(0, .4, 0), 1.2, hud.open_breed])
 	for i in G.plots.size():
 		tests.append([HomeWorld.PLOTS[i] + Vector3(0, .3, 0), 1.1, hud.open_plant.bind(i)])
-	tests.append([Vector3(6.6, .4, -5.6), 2.2, tap_pond])
+	for q in digs:
+		tests.append([q.pos + Vector3(0, .4, 0), 1.3, tap_dig.bind(q)])
+	tests.append([HomeWorld.POND + Vector3(0, .4, 0), 2.8, start_fish])
+	tests.append([HomeWorld.HIVE + Vector3(0, 1.0, 0), 1.4, tap_hive])
+	tests.append([HomeWorld.TREE + Vector3(0, 2.0, 0), 2.2, tap_tree])
 	tests.append([Vector3(0, 1.6, -9.8), 2.6, hud.open_dragons])
 	tests.append([Vector3(8.2, .6, 5.0), 2.4, hud.open_build])
 	tests.append([Vector3(0, 1.0, HomeWorld.WALL), 2.2, hud.open_fly])
@@ -342,15 +378,116 @@ func _tap(s: Vector2) -> void:
 			FX.sparkle(self, g + Vector3(0, .2, 0), Color("#e8ffb0"), 6, .14)
 
 
-func tap_pond() -> void:
-	Sfx.play("splash", -4)
-	FX.drops(self, Vector3(6.6, .3, -5.6), 18)
-	if G.now() - G.fish_t > 150.0:
-		G.fish_t = G.now()
-		hud.gain_food("fish", 1, _screen(Vector3(6.6, .8, -5.6)))
-		hud.toast("Caught a Cloudfish", "fish")
-	else:
-		hud.toast("The pond is quiet. Try again soon.", "clock")
+func start_fish() -> void:
+	mode = "fish"
+	_touch.clear()
+	_pan_v = Vector3.ZERO
+	hud.bars(false)
+	Sfx.play("splash", -9)
+	fishing.start()
+	_slow()
+
+
+func end_fish() -> void:
+	if mode != "fish" or fishing.state == "show":
+		return
+	fishing.stop()
+	mode = "farm"
+	for o in actors:
+		o.visible = true
+	_focus = HomeWorld.POND + Vector3(-1.5, 0, 2.0)
+	hud.bars(true)
+	hud.refresh()
+
+
+## Every tap shakes a couple of nuts loose; they bounce, then fly into the bag.
+func tap_tree() -> void:
+	var tr := world.tree
+	var tw := tr.create_tween()
+	for k in 5:
+		tw.tween_property(tr, "rotation:z", .07 * (1 if k % 2 == 0 else -1) * (1.0 - k * .17), .06)
+	tw.tween_property(tr, "rotation:z", 0.0, .06)
+	Sfx.play("pluck", -4, .8)
+	FX.burst(self, HomeWorld.TREE + Vector3(0, 2.8, 0), {"n": 9, "speed": 2.0, "size": .24, "color": Color("#e08f3a"), "gravity": Vector3(0, -3, 0), "radius": 1.0, "life": 1.3, "spread": 120.0})
+	var n := G.take_wild("tree", 2)
+	if n == 0:
+		hud.toast("Shaken bare. Nuts grow back soon.", "clock")
+		return
+	G.count("gathered", n)
+	for i in n:
+		var a := randf_range(-.4, 1.9)
+		var from := HomeWorld.TREE + Vector3(cos(a) * .9, 2.5, sin(a) * .9)
+		var to := HomeWorld.TREE + Vector3(cos(a) * 2.1, .02, sin(a) * 2.1)
+		var nut := Props.put(self, "nut", from, a, 1.5)
+		var fall := nut.create_tween()
+		fall.tween_interval(i * .12 + .01)
+		fall.tween_property(nut, "position", to, .75).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		fall.tween_callback(func():
+			hud.gain_food("nut", 1, _screen(to + Vector3(0, .4, 0)))
+			nut.queue_free())
+
+
+func tap_hive() -> void:
+	var h := world.hive
+	var tw := h.create_tween()
+	tw.tween_property(h, "scale", Vector3(1.45, 1.22, 1.45), .09)
+	tw.tween_property(h, "scale", Vector3.ONE * 1.35, .3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_bees(3)
+	var n := G.take_wild("hive", 99)
+	if n == 0:
+		hud.toast("The bees are still working on it.", "clock")
+		return
+	Sfx.play("lick", -5)
+	G.count("gathered", n)
+	FX.sparkle(self, HomeWorld.HIVE + Vector3(0, 1.4, .4), Color("#ffc02e"), 14, .28)
+	hud.gain_food("honey", n, _screen(HomeWorld.HIVE + Vector3(0, 1.4, 0)))
+
+
+## Bees loop once around the hive and duck back in.
+func _bees(n: int) -> void:
+	for i in n:
+		var b := Props.put(self, "bee", HomeWorld.HIVE + Vector3(0, 1.2, .5), 0, .8, false)
+		var a0 := randf() * TAU
+		var hi := randf_range(1.3, 2.1)
+		var tw := b.create_tween()
+		tw.tween_method(func(k: float):
+			var a := a0 + k * TAU
+			var r := .4 + sin(k * PI) * .9
+			b.position = HomeWorld.HIVE + Vector3(cos(a) * r, hi + sin(k * 17.0) * .12, sin(a) * r)
+			b.rotation.y = -a, 0.0, 1.0, randf_range(2.0, 3.2))
+		tw.tween_callback(b.queue_free)
+
+
+## A happy dragon noses around and turns up a snack.
+func _dig() -> void:
+	if digs.size() >= 3:
+		return
+	var ready := actors.filter(func(a: HomeDragon): return not a.busy and a.rig.state != "sleep" and a.d.happy > 40.0)
+	if ready.is_empty():
+		return
+	var a: HomeDragon = ready.pick_random()
+	if not await a.dig() or not is_instance_valid(a):
+		return
+	var at := a.position + Vector3(sin(a._yaw), 0, cos(a._yaw)) * 1.2
+	at.y = 0
+	var f: String = Data.DIGS[Data.by_id[a.d.breed].element].pick_random()
+	Sfx.play("dig", -9)
+	FX.burst(self, at + Vector3(0, .2, 0), {"n": 12, "speed": 3.6, "size": .22, "color": Color("#a86f4a"), "gravity": Vector3(0, -9, 0), "radius": .3})
+	var n := Props.put(self, "food_" + f, at, randf() * TAU, .1)
+	n.create_tween().tween_property(n, "scale", Vector3.ONE * 1.5, .5).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	digs.append({"food": f, "node": n, "pos": at})
+	if mode == "farm":
+		hud.toast("%s dug something up!" % a.d.name, "paw")
+
+
+func tap_dig(q: Dictionary) -> void:
+	digs.erase(q)
+	_bubble("g%d" % q.node.get_instance_id(), Vector3.ZERO, "")
+	q.node.queue_free()
+	Sfx.play("pluck", -4)
+	FX.sparkle(self, q.pos + Vector3(0, .4, 0), Data.FOODS[q.food].col, 10, .24)
+	G.count("gathered")
+	hud.gain_food(q.food, 1, _screen(q.pos + Vector3(0, .6, 0)))
 
 
 func _harvest(i: int) -> void:
@@ -595,8 +732,12 @@ func _feed(item: String) -> void:
 	_drop()
 	var a := cared
 	var res := await a.eat(item)
-	if not is_instance_valid(a):
-		return
+	if is_instance_valid(a):
+		fed(a, item, res)
+
+
+## Tells the player how a dragon took its food, and counts the meal.
+func fed(a: HomeDragon, item: String, res: String) -> void:
 	match res:
 		"love":
 			hud.say("%s LOVES %s!" % [a.d.name, Data.FOODS[item].name], "heart")
@@ -743,8 +884,7 @@ func take_off() -> void:
 	var i := 0
 	for d in G.squad_dragons():
 		var a := actor(d)
-		a.busy = true
-		a.rig.stop_action()
+		a.claim()
 		a.position = Vector3((i - (G.squad.size() - 1) * .5) * 3.0, 0, 3.5 - absf(i - 1) * .8)
 		a._yaw = 0.0
 		a.halt()

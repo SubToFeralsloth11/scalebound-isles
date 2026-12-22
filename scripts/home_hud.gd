@@ -62,7 +62,7 @@ func _goal_card() -> void:
 	for s in ["normal", "hover", "pressed"]:
 		goal_btn.add_theme_stylebox_override(s, UI.box(Color(UI.NIGHT, .80), 26, 0, 3, Color(1, 1, 1, .16)))
 	goal_btn.position = Vector2(14, 96)
-	goal_btn.size = Vector2(430, 86)
+	goal_btn.size = Vector2(474, 86)
 	root.add_child(goal_btn)
 	goal_btn.pressed.connect(_claim_goal)
 
@@ -233,7 +233,7 @@ func say(t: String, ic: String) -> void:
 	_say.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	_say.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	_say.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	_say.offset_bottom = -284
+	_say.offset_bottom = -362
 	root.add_child(_say)
 	UI.pop(_say, .6)
 	var s := _say
@@ -306,12 +306,12 @@ func open_care(a: HomeDragon) -> void:
 	care_tray.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
 	care_tray.offset_left = -346
 	care_tray.offset_right = 346
-	care_tray.offset_top = -262
+	care_tray.offset_top = -340
 	care_tray.offset_bottom = -14
 	care_tray.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(care_tray)
 	var tp := UI.panel(Color(UI.NIGHT, .90), 36, 14)
-	tp.custom_minimum_size = Vector2(692, 248)
+	tp.custom_minimum_size = Vector2(692, 326)
 	care_tray.add_child(tp)
 	var tv := UI.col(10)
 	tp.add_child(tv)
@@ -332,16 +332,20 @@ func open_care(a: HomeDragon) -> void:
 	var next := Btn.make("", "next", UI.PURPLE, Vector2(74, 92))
 	next.pressed.connect(home.care_step.bind(1))
 	tools.add_child(next)
-	var foods := UI.row(8)
+	var foods := GridContainer.new()
+	foods.columns = 5
+	foods.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	foods.add_theme_constant_override("h_separation", 8)
+	foods.add_theme_constant_override("v_separation", 8)
 	tv.add_child(foods)
 	_food_lbl.clear()
 	_food_btn.clear()
 	for f in Data.FOOD_ORDER:
-		var t := Btn.make("", f, Color("#5a4fa0"), Vector2(102, 106))
-		t.icon_rect.custom_minimum_size = Vector2(66, 66)
+		var t := Btn.make("", f, Color("#5a4fa0"), Vector2(125, 90))
+		t.icon_rect.custom_minimum_size = Vector2(62, 62)
 		t.button_down.connect(func(): home.hold(f, t.get_global_rect().get_center()))
 		var l := UI.text(str(int(G.food.get(f, 0))), 24, Color.WHITE, true)
-		l.position = Vector2(66, 62)
+		l.position = Vector2(90, 44)
 		t.add_child(l)
 		_food_lbl[f] = l
 		_food_btn[f] = t
@@ -934,6 +938,86 @@ func _clue(b: Dictionary) -> String:
 			var c: Dictionary = Data.by_id[r[1]]
 			return "They say it hatches from %s and %s..." % [Data.ELEMENTS[a.element].name.to_lower(), Data.ELEMENTS[c.element].name.to_lower()]
 	return "Found in the wild. Look for nests on your trips."
+
+
+# --- fishing ------------------------------------------------------------------------------------------
+
+func open_fish_log() -> void:
+	var body := _open("Fish log  %d/%d" % [G.fish_log.size(), Data.FISH.size()], "fish", UI.BLUE, .80)
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 12)
+	g.add_theme_constant_override("v_separation", 14)
+	body.add_child(g)
+	var i := 0
+	for id in Data.FISH:
+		var f: Dictionary = Data.FISH[id]
+		var own: bool = G.fish_log.has(id)
+		var t := Btn.make("", "", Data.RARITY_COL[f.rarity] if own else Color("#8580b0"), Vector2(328, 216))
+		var v := UI.col(0)
+		v.set_anchors_preset(Control.PRESET_FULL_RECT)
+		v.offset_bottom = -10
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var pic := UI.icon("fish_" + id, 112)
+		if not own:
+			pic.modulate = Color(.13, .10, .28, .9)
+		v.add_child(pic)
+		for q in [[f.name if own else "???", 27], ["Best %d cm, caught %d" % [G.fish_log[id].best, G.fish_log[id].n] if own else Data.RARITY[f.rarity], 20]]:
+			var l := UI.text(q[0], q[1], Color.WHITE, true)
+			l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			v.add_child(l)
+		t.add_child(v)
+		t.pressed.connect(func():
+			toast(f.desc if own else "Lives in sky ponds. Dive for it on trips." if f.where == "sky" else "Lurks in your own pond.", "fish_" + id if own else "fish"))
+		g.add_child(t)
+		UI.pop(t, .7, i * .03)
+		i += 1
+
+
+## Card for a landed fish. Returns true if the player hands it to the watching dragon.
+func caught(r: Dictionary, watcher: String) -> bool:
+	_cards += 1
+	var f: Dictionary = Data.FISH[r.id]
+	var c := UI.card(root, Data.RARITY_COL[f.rarity], 600)
+	(c.root.get_child(0) as ColorRect).color.a = .22
+	(c.root.get_child(1) as Control).anchor_top = .40
+	var body: VBoxContainer = c.body
+	if r.first or r.record:
+		var n := UI.text("NEW FISH!" if r.first else "NEW RECORD!", 34, Color("#ffd23f"), true)
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		body.add_child(n)
+	var h := UI.row(16)
+	h.add_child(UI.icon("fish_" + r.id, 150))
+	var v := UI.col(6)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_child(UI.text(f.name, 38))
+	var cr := UI.row(8, false)
+	cr.add_child(UI.chip(Data.RARITY[f.rarity], Data.RARITY_COL[f.rarity]))
+	cr.add_child(UI.chip("%d cm" % r.cm, UI.BLUE))
+	v.add_child(cr)
+	h.add_child(v)
+	body.add_child(h)
+	var p := UI.para(f.desc, 25, INK2)
+	p.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	body.add_child(p)
+	var row := UI.row(12)
+	var pick := [0]
+	var keep := Btn.make("Keep +%d" % r.n, r.food, UI.GREEN, Vector2(240, 96), 30)
+	keep.pressed.connect(func(): pick[0] = 1)
+	row.add_child(keep)
+	if watcher != "":
+		var give := Btn.make("Feed %s" % watcher, "heart", UI.PINK, Vector2(290, 96), 27)
+		give.pressed.connect(func(): pick[0] = 2)
+		row.add_child(give)
+	body.add_child(row)
+	while pick[0] == 0:
+		await get_tree().process_frame
+	c.close.call()
+	_cards -= 1
+	gain_food(r.food, r.n, root.size * Vector2(.5, .4))
+	G.save_game()
+	return pick[0] == 2
 
 
 # --- trips --------------------------------------------------------------------------------------------

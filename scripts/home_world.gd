@@ -3,13 +3,16 @@ extends Node3D
 ## The player's island: walled farm, barn, nests, pond, plots and crates. Also the arena for invasions.
 
 const WALL := 14.0
+const POND := Vector3(6.6, 0, -5.6)
+const HIVE := Vector3(10.6, 0, -.2)
+const TREE := Vector3(-10.0, 0, -6.9)
 const NESTS := [Vector3(-7.6, 0, -4.6), Vector3(-10.6, 0, -1.2), Vector3(-4.6, 0, -8.6)]
 const PLOTS := [Vector3(-8.6, 0, 4.2), Vector3(-6.4, 0, 4.2), Vector3(-8.6, 0, 6.4), Vector3(-6.4, 0, 6.4), Vector3(-4.2, 0, 4.2), Vector3(-4.2, 0, 6.4),
 	Vector3(-6.4, 0, 8.6), Vector3(-4.2, 0, 8.6), Vector3(-10.8, 0, 4.2), Vector3(-10.4, 0, 6.4)]
 const CRATES := [Vector3(7.2, 0, 4.0), Vector3(8.2, 0, 4.3), Vector3(7.7, .76, 4.1), Vector3(9.4, 0, 5.6), Vector3(6.6, 0, 6.6), Vector3(9.0, 0, 7.0),
 	Vector3(10.2, 0, 3.0), Vector3(7.5, 0, 7.8), Vector3(9.9, .0, 7.0), Vector3(9.4, .76, 7.0)]
 
-var obstacles: Array = [[Vector3(0, 0, -9.6), 3.0], [Vector3(6.6, 0, -5.6), 2.6], [Vector3(-7.6, 0, -4.6), 1.5], [Vector3(-10.6, 0, -1.2), 1.4],
+var obstacles: Array = [[Vector3(0, 0, -9.6), 3.0], [POND, 3.2], [HIVE, .8], [TREE, .8], [Vector3(-7.6, 0, -4.6), 1.5], [Vector3(-10.6, 0, -1.2), 1.4],
 	[Vector3(-4.6, 0, -8.6), 1.4], [Vector3(-6.8, 0, 5.8), 3.6], [Vector3(8.4, 0, 5.4), 2.9], [Vector3(2.6, 0, -6.2), 1.0]]
 var crops: Array = []
 var nest_nodes: Array = []
@@ -17,6 +20,8 @@ var egg_nodes: Array = []
 var plot_nodes: Array = []
 var crate_nodes: Array = []
 var gates: Array = []
+var hive: Node3D
+var tree: Node3D
 var _rng := RandomNumberGenerator.new()
 
 
@@ -25,7 +30,9 @@ func _ready() -> void:
 	Props.put(self, "isle_home", Vector3.ZERO, 0, 1.32)
 	_walls()
 	Props.put(self, "barn", Vector3(0, 0, -9.8), 0, 1.35)
-	Props.put(self, "pond", Vector3(6.6, 0, -5.6), 0, 1.15)
+	Props.put(self, "pond", POND, 0, 1.5)
+	hive = Props.put(self, "hive", HIVE, -.5, 1.35)
+	tree = Props.put(self, "nuttree", TREE, .4, 1.1)
 	Props.put(self, "trough", Vector3(2.6, 0, -6.2), .1, 1.1)
 	for q in [[Vector3(-2.6, 0, -8.0), .4], [Vector3(3.2, 0, -8.6), -.3]]:
 		Props.put(self, "haybale", q[0], q[1])

@@ -45,6 +45,16 @@ static func put(parent: Node3D, n: String, pos: Vector3, yaw := 0.0, s := 1.0, s
 	return m
 
 
+## The plain white fish, dyed for one species.
+static func fish(id: String) -> MeshInstance3D:
+	var m := make("fish_white", false)
+	var mt := ShaderMaterial.new()
+	mt.shader = mat.shader
+	mt.set_shader_parameter("dye", Data.FISH[id].col)
+	m.material_override = mt
+	return m
+
+
 ## Many copies in one draw call.
 static func scatter(parent: Node3D, n: String, xforms: Array, shadow := false) -> MultiMeshInstance3D:
 	var mm := MultiMesh.new()

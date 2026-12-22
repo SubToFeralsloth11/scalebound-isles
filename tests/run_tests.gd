@@ -11,7 +11,7 @@ func check(ok: bool, what: String) -> void:
 
 func _ready() -> void:
 	G.no_save = true
-	_breeding(); _save(); _theft(); _feeding(); _eggs(); _farm(); _rigs(); _sounds()
+	_breeding(); _save(); _old_save(); _theft(); _feeding(); _eggs(); _farm(); _wild(); _rigs(); _sounds()
 	print("tests done, failed=%d" % fail)
 	get_tree().quit(1 if fail else 0)
 
@@ -50,6 +50,22 @@ func _save() -> void:
 	check(G.import_code(code), "backup code loads")
 	check(G.scales == 777 and G.dragons.size() == 2 and G.dragons[1].name == nm and G.up.vault == 2 and G.st.fed == 3, "backup restores everything")
 	check(G.squad.has(G.dragons[0].id) and typeof(G.eggs[0].baby.id) == TYPE_INT, "ids stay whole numbers, squad survives")
+
+func _old_save() -> void:
+	# A version 1 save: six foods, no fish log, the old pond timer and the shorter goal list.
+	for q in [[2, "planted"], [4, "caught"], [5, "breeds"], [8, "gathered"], [9, "breeds"], [14, "species"], [15, ""]]:
+		G.reset()
+		G.add_dragon(G.make_dragon("emberpup"))
+		var d := G.to_dict()
+		d.v = 1.0
+		d.guide = float(q[0])
+		d.fish_t = 12.0
+		d.food = {"berry": 5.0, "melon": 0.0, "pepper": 0.0, "root": 0.0, "fish": 3.0, "honey": 2.0}
+		for k in ["wild", "fish_log"]: d.erase(k)
+		var code := Marshalls.raw_to_base64(JSON.stringify(d).to_utf8_buffer().compress(FileAccess.COMPRESSION_DEFLATE))
+		G.reset()
+		check(G.import_code(code) and G.goal().get("key", "") == q[1], "older save on goal %d carries on at '%s'" % q)
+	check(int(G.food.fish) == 3 and int(G.food.nut) == 0 and G.stock("pond") == 6 and G.fish_log.is_empty(), "older save keeps its food and gets a full pond")
 
 func _theft() -> void:
 	G.reset()
@@ -114,6 +130,44 @@ func _farm() -> void:
 		check(int(G.up[k]) == Data.UPGRADES[k].max, "%s stops at its top level" % k)
 	check(HomeWorld.PLOTS.size() >= G.plot_count() and HomeWorld.NESTS.size() >= G.nest_count(), "the farm has a place for every plot and nest")
 
+func _wild() -> void:
+	G.reset()
+	for k in Data.WILD:
+		var q: Dictionary = Data.WILD[k]
+		check(G.stock(k) == q.max, "%s starts full" % k)
+		check(G.take_wild(k) == 1 and G.stock(k) == q.max - 1, "%s gives one piece at a time" % k)
+		check(G.take_wild(k, 99) == q.max - 1 and G.stock(k) == 0 and G.take_wild(k) == 0, "%s runs out and never goes below zero" % k)
+		G.wild[k] -= q.every
+		check(G.stock(k) == 1, "%s grows one piece back" % k)
+		G.wild[k] -= q.every * 100
+		check(G.stock(k) == q.max and G.take_wild(k) == 1 and G.stock(k) == q.max - 1, "%s stops growing when full" % k)
+	for where in ["home", "sky"]:
+		var got := {}
+		var rare := [0, 0]
+		for i in 3000:
+			for l in 2:
+				var id := Data.roll_fish(where, l == 1)
+				got[id] = 1
+				if Data.FISH[id].rarity >= 2: rare[l] += 1
+		var want := Data.FISH.keys().filter(func(id): return Data.FISH[id].where in [where, "both"])
+		check(got.size() == want.size(), "every %s fish turns up, and no others" % where)
+		check(rare[1] > rare[0] * 1.5, "lucky picks find more rare fish in the %s pond (%s)" % [where, rare])
+	var a := G.catch_fish("carp")
+	check(a.first and not a.record and a.food == "fish" and a.n == 2 and a.cm >= 28 and a.cm <= 60, "first catch is logged")
+	G.fish_log.carp.best = 10
+	var b := G.catch_fish("carp")
+	check(not b.first and b.record and G.fish_log.carp.n == 2 and G.fish_log.carp.best == b.cm, "a bigger one sets a record")
+	G.fish_log.carp.best = 999
+	check(not G.catch_fish("carp").record and G.fish_log.carp.best == 999, "a smaller one does not")
+	var bad := []
+	for f in Data.FOOD_ORDER:
+		if not Data.FOODS.has(f) or not Props.has("food_" + f) or not ResourceLoader.exists("res://assets/icons/%s.svg" % f): bad.append(f)
+	for id in Data.FISH:
+		if not Data.FOODS.has(Data.FISH[id].food) or not ResourceLoader.exists("res://assets/icons/fish_%s.svg" % id): bad.append(id)
+	for e in Data.ELEMENTS:
+		if not Data.DIGS.has(e) or Data.DIGS[e].any(func(f): return not Data.FOODS.has(f)): bad.append(e)
+	check(bad.is_empty() and Data.FOOD_ORDER.size() == Data.FOODS.size(), "every food and fish has a model and icon %s" % str(bad))
+
 func _rigs() -> void:
 	var acts := []
 	for m in (load("res://scripts/dragon_rig.gd") as GDScript).get_script_method_list():
@@ -154,7 +208,7 @@ func _sounds() -> void:
 	var miss := []
 	for n in ["chirp","coo","purr","grumble","huff","whine","giggle","yawn","snore","sneeze","roar_big","baby_squeak","yelp","flap","whoosh_dive","step","land","roll","shake","sniff",
 		"bite_soft","bite_crunch","gulp","lick","scrub","splash","ball_bounce","ball_throw","ball_catch","rub","egg_wobble","egg_crack","egg_hatch","egg_lay","dig","pluck","crate_open",
-		"crate_break","build","gate_open","horn","breath_fire","breath_frost","breath_leaf","breath_storm","breath_stone","breath_moon","thorns_burn","rock_smash","rune_charge","freeze_crack",
+		"crate_break","build","gate_open","horn","breath_fire","breath_frost","breath_leaf","breath_storm","breath_stone","breath_moon","thorns_burn","rock_smash","rune_charge","freeze_crack","reel","line_snap","bees","bubble_pop",
 		"daze","grab","alert","alarm","hit","loot","ui_tap","ui_back","ui_open","ui_close","ui_error","ui_swipe","scales","heart","level_up","discover","success","amb_farm","amb_sky","music_home","music_trip"]:
 		if Sfx.takes(n).is_empty(): miss.append(n)
 	check(miss.is_empty(), "every sound the game plays exists %s" % str(miss))
