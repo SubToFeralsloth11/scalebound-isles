@@ -8,7 +8,7 @@ static func environment(sky_top := Color("#5fb4f0"), sky_low := Color("#d9f3ff")
 	e.background_color = sky_low.lerp(sky_top, .35)
 	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	e.ambient_light_color = Color("#a9b8ee")
-	e.ambient_light_energy = .58
+	e.ambient_light_energy = .54
 	e.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	return e
 
@@ -16,7 +16,7 @@ static func environment(sky_top := Color("#5fb4f0"), sky_low := Color("#d9f3ff")
 static func sun(shadows := true) -> DirectionalLight3D:
 	var s := DirectionalLight3D.new()
 	s.light_color = Color("#fff0d2")
-	s.light_energy = .82
+	s.light_energy = .74
 	s.rotation_degrees = Vector3(-50, 38, 0)
 	s.shadow_enabled = shadows
 	s.shadow_opacity = .62

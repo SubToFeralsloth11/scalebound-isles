@@ -24,7 +24,9 @@ var trips := 0
 var raids_won := 0
 var defended := 0
 var next_id := 1
-var guide := 0
+var guide := 0               ## index of the current goal
+var st := {}                ## lifetime counters for goals
+var fish_t := 0.0
 var last_t := 0.0
 var play_t := 0.0
 var raid_at := 0.0
@@ -59,7 +61,7 @@ func fresh() -> bool:
 func to_dict() -> Dictionary:
 	return {"v": 1, "scales": scales, "wood": wood, "crystal": crystal, "food": food, "dragons": dragons, "eggs": eggs, "egg_bag": egg_bag, "book": book,
 		"seen": seen, "recipes": recipes, "up": up, "plots": plots, "squad": squad, "trips": trips, "raids_won": raids_won, "defended": defended,
-		"next_id": next_id, "guide": guide, "t": now(), "raid_at": raid_at, "settings": settings}
+		"next_id": next_id, "guide": guide, "t": now(), "raid_at": raid_at, "settings": settings, "st": st, "fish_t": fish_t}
 
 
 func save_game() -> void:
@@ -87,6 +89,8 @@ func reset() -> void:
 	plots = []; squad = []
 	trips = 0; raids_won = 0; defended = 0; next_id = 1; guide = 0
 	raid_at = now() + 480
+	st = {}
+	fish_t = 0.0
 	_fit_plots()
 
 
@@ -103,6 +107,8 @@ func from_dict(d: Dictionary) -> void:
 	trips = int(d.trips); raids_won = int(d.raids_won); defended = int(d.defended)
 	next_id = int(d.next_id); guide = int(d.guide); last_t = float(d.t); raid_at = float(d.raid_at)
 	settings.merge(d.settings, true)
+	st = d.get("st", {})
+	fish_t = float(d.get("fish_t", 0))
 	for x in dragons:
 		x.id = int(x.id)
 		x.level = int(x.level)
@@ -124,7 +130,7 @@ func _offline() -> void:
 			d.happy = maxf(minf(d.happy, 35.0), d.happy - gone / 900.0)
 	# Raiders may visit while you are away. Awake, happy dragons at home drive them off.
 	if gone > 3600 and trips >= 3 and dragons.size() >= 2:
-		var defence := up.walls * 14.0 + dragons.size() * 5.0
+		var defence: float = up.walls * 14.0 + dragons.size() * 5.0
 		for d in dragons:
 			defence += d.level * 1.5
 		var attack := randf_range(20, 60) + dragons.size() * 3.0
@@ -315,7 +321,7 @@ func breed_pair(a: Dictionary, b: Dictionary) -> String:
 	if not free_nest() or not pay(breed_cost(a, b)):
 		return ""
 	var res := Data.recipe(a.breed, b.breed)
-	var luck := (a.happy + b.happy) / 200.0 + (a.stars + b.stars) * .08
+	var luck: float = (a.happy + b.happy) / 200.0 + (a.stars + b.stars) * .08
 	var child: String
 	if res != "" and randf() < .62 + luck * .15:
 		child = res
@@ -396,6 +402,28 @@ func _process(dt: float) -> void:
 		d.dirt = minf(1.0, d.dirt + dt / 900.0)
 		d.happy = maxf(0.0, d.happy - dt / (90.0 if d.full > 15 else 40.0))
 		d.grow = minf(1.0, d.grow + dt / 900.0)
+
+
+func count(k: String, n := 1) -> void:
+	st[k] = int(st.get(k, 0)) + n
+	changed.emit()
+
+
+func goal() -> Dictionary:
+	return Data.GOALS[guide] if guide < Data.GOALS.size() else {}
+
+
+func goal_progress() -> int:
+	var g := goal()
+	if g.is_empty():
+		return 0
+	if g.key == "breeds":
+		return book.size()
+	return int(st.get(g.key, 0))
+
+
+func goal_done() -> bool:
+	return not goal().is_empty() and goal_progress() >= int(goal().n)
 
 
 func export_code() -> String:

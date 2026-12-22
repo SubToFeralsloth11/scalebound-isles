@@ -59,6 +59,24 @@ const UPGRADES := {
 	"walls": {"name": "Walls", "desc": "Raiders come less often and steal less", "max": 3, "cost": [200, 700, 2000], "wood": [10, 30, 70], "icon": "shield"},
 }
 
+const GOALS := [
+	{"key": "fed", "n": 2, "text": "Drag food to a dragon's mouth", "icon": "food", "scales": 40},
+	{"key": "petted", "n": 1, "text": "Find a scratch spot it loves", "icon": "hand", "scales": 40},
+	{"key": "planted", "n": 2, "text": "Plant 2 plots", "icon": "sprout", "scales": 40},
+	{"key": "trips", "n": 1, "text": "Fly a trip and bring loot home", "icon": "fly", "scales": 60},
+	{"key": "bred", "n": 1, "text": "Pair two dragons for an egg", "icon": "egg", "scales": 60},
+	{"key": "breeds", "n": 3, "text": "Discover 3 breeds", "icon": "book", "scales": 120},
+	{"key": "raids", "n": 1, "text": "Loot a rival camp and escape", "icon": "crate", "scales": 150},
+	{"key": "fetched", "n": 3, "text": "Play fetch 3 times", "icon": "ball", "scales": 80},
+	{"key": "levels", "n": 3, "text": "Level up dragons 3 times", "icon": "up", "scales": 150},
+	{"key": "breeds", "n": 6, "text": "Discover 6 breeds", "icon": "book", "scales": 400},
+	{"key": "defended", "n": 1, "text": "Chase raiders off your farm", "icon": "shield", "scales": 200},
+	{"key": "washed", "n": 3, "text": "Wash 3 muddy dragons", "icon": "sponge", "scales": 120},
+	{"key": "raids", "n": 5, "text": "Loot 5 rival camps", "icon": "crate", "scales": 600},
+	{"key": "breeds", "n": 9, "text": "Discover 9 breeds", "icon": "book", "scales": 1000},
+	{"key": "breeds", "n": 12, "text": "Hatch every breed", "icon": "star", "scales": 5000},
+]
+
 var breeds: Array = []
 var by_id: Dictionary = {}
 var rigs: Dictionary = {}

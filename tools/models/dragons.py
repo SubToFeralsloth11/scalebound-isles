@@ -404,10 +404,6 @@ def head(b, breed, S, H, h, hs, rare):
                     elif a == nt - 1:
                         ds = [ds[0], ds[1], ds[3]]
                     b.face([c + d * R * 1.075 for d in ds], LW, zone=PUPIL if k == 0 and lid[3] == "u" else zone, acc=0 if k == 0 else .22, shade=.6 if k == 0 else .5, normals=ds, out=sum(ds))
-        # cheek blush
-        if S["head_kind"] != "sleek":
-            cx = h(sx * (rows[4][1] * .97), .005, rows[4][0] - .035)
-            ball(b, cx, .062 * hs, 8, 4, W, (.35, .62, 1), zone=EXTRA, shade=.55)
         ears(b, breed, H, h, hs, s, sx)
         horns(b, breed, H, h, hs, s, sx, W)
 

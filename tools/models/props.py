@@ -468,6 +468,17 @@ for i in range(6):
     a = i * 1.05
     p.ball(.12, (.62 * np.cos(a), .38, .62 * np.sin(a)), "leaf", seg=6, size=(.30, .07, .18))
 p.done()
+p = Prop("path")
+for i, (x, z, r) in enumerate(((-.75, -.55, .52), (.35, -.62, .60), (1.0, .10, .42), (-.15, .42, .62), (-1.05, .50, .40), (.72, .85, .36))):
+    p.cyl(r, .09, (x, .02, z), ["#cfbd97", "#bfab84", "#d8c8a4"][i % 3], seg=7, rot=(0, 30 * i, 0), jitter=.03)
+p.done()
+p = Prop("plaza")
+p.cyl(3.1, .06, (0, .01, 0), "#a8946c", seg=20)
+for ring, n, rr in ((2.45, 14, .50), (1.45, 9, .46), (0, 1, .85)):
+    for i in range(n):
+        a = i * 2 * np.pi / n
+        p.cyl(rr, .10, (ring * np.cos(a), .03, ring * np.sin(a)), ["#d3c29d", "#c4b18b", "#dccdab"][i % 3], seg=7, rot=(0, 40 * i, 0), jitter=.03)
+p.done()
 p = Prop("cloud")
 for x, y, z, r in ((0, 0, 0, 1.3), (1.2, -.1, .3, .95), (-1.25, -.15, -.1, 1.0), (.4, .45, -.3, .9), (-.5, .35, .4, .85)):
     p.ball(r, (x, y, z), "white", seg=8, size=(r * 2.1, r * 1.35, r * 1.9), glow=.28, jitter=.03)
